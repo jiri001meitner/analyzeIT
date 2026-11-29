@@ -1,0 +1,7 @@
+# Dependabot drží verze akcí (a nástrojů) na nejnovějších vydáních.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
