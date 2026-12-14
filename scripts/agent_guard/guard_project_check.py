@@ -6,7 +6,8 @@ s `--all` všechny soubory v gitu:
 
 - shell (`*.sh` nebo shebang bash/sh): shellcheck,
 - Python: ruff check; pylint, má-li projekt `.pylintrc`,
-- limit délky souborů programu (pravidlo `max_lines`, skill `modularita`).
+- limit délky souborů programu (pravidlo `max_lines`, skill `modularita`),
+- `skills/*/SKILL.md`: mdl nad tělem bez YAML hlavičky (`guard_markdown`).
 
 Strážce v `scripts/agent_guard/` má vlastní kontrolu a přeskakuje se. Projektové
 kontroly (testy, `check_workspace.sh`, build) přidává `scripts/check.sh` projektu.
@@ -24,6 +25,7 @@ from pathlib import Path
 
 from guard_config import load_skills
 from guard_git import git_output, run_tool
+from guard_markdown import lint_skills
 from guard_rules import GuardConfigError
 from guard_session import Guard
 from guard_state import empty_state
@@ -90,6 +92,8 @@ def lint(root: Path, files: list[str]) -> bool:
         ok = run_linter("ruff", ["ruff", "check", "--no-cache", *pythons], root) and ok
         if (root / ".pylintrc").is_file():
             ok = run_linter("pylint", ["pylint", "--score=n", *pythons], root) and ok
+    rels = [f for f in files if (root / f).is_file()]
+    ok = lint_skills(root, rels) and ok
     return check_size(root, paths) and ok
 
 

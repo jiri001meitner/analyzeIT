@@ -240,6 +240,8 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 | `guard_agent_types.py`, `guard_agent_*.py`, `guard_agents.py` | typy událostí, adaptéry agentů, jejich seznam |
 | `guard_git.py`, `guard_ci_status.py`, `guard_outgoing.py` | git a spouštění programů, stav CI, odchozí akce |
 | `guard_max_lines.py` | kontrola délky souborů z příkazové řádky (pre-commit) |
+| `guard_project_check.py`, `guard_markdown.py` | společný základ `scripts/check.sh` projektů: lintery změněných souborů, limit délky a mdl nad `skills/*/SKILL.md` bez YAML hlavičky (styl z `.mdlrc`, jinak `.mdl_style.rb`; kopie sdílených skillů jen v linuxadm) |
+| `guard_shared.py` | seznam sdílených skillů pro rozvoz i kontroly, poznání kanonického repozitáře |
 | `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
 
 Programy (git, gh) strážce spouští jen přes `run_tool` v `guard_git.py`: absolutní

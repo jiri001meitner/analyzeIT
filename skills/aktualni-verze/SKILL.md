@@ -25,13 +25,13 @@ na jinou příležitost.
 
 Znalosti modelu jsou staré. Verzi ověř v okamžiku zápisu:
 
-| Co | Jak |
-|---|---|
-| akce GitHub Actions | `gh api repos/<vlastník>/<akce>/releases/latest -q .tag_name` |
-| balík Pythonu | `python3 -m pip index versions <balík>` (první řádek) |
-| image | registr (Docker Hub, GHCR), poznámky k vydání projektu |
-| kolekce Ansible | `ansible-galaxy collection list`, Galaxy; povýšení `ansible-galaxy collection install <kolekce> --upgrade` (AGENTS.md, kap. 3) |
-| npm | `npm view <balík> version` |
+- **akce GitHub Actions:**
+  `gh api repos/<vlastník>/<akce>/releases/latest -q .tag_name`
+- **balík Pythonu:** `python3 -m pip index versions <balík>` (první řádek)
+- **image:** registr (Docker Hub, GHCR), poznámky k vydání projektu
+- **kolekce Ansible:** `ansible-galaxy collection list`, Galaxy; povýšení
+  `ansible-galaxy collection install <kolekce> --upgrade` (AGENTS.md, kap. 3)
+- **npm:** `npm view <balík> version`
 
 Akce piš v plovoucí hlavní verzi (`actions/checkout@v7`); připnuté SHA
 musí být commitem nejnovějšího vydání.

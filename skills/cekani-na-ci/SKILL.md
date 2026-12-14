@@ -34,16 +34,17 @@ postup a strážce (`scripts/agent_guard`) ho vynucuje.
 ## 3. Po pushi
 
 Nejdřív zjisti, jestli repozitář CI vůbec má. Strážce to ohlásí hned ve
-výsledku pushe („… nemá v commitu … žádný workflow … spouštěný pushem, CI se nespustí“);
+výsledku pushe („… nemá v commitu … žádný workflow … spouštěný pushem,
+CI se nespustí“); pak oddíl 3 končí a uživateli hlas „repozitář nemá CI“.
 Workflow jen s `workflow_dispatch`, `workflow_call`, `schedule` nebo
 `repository_dispatch` push nespustí, strážce na něj nečeká.
-pak oddíl 3 končí a uživateli hlas „repozitář nemá CI“.
 
 ```bash
 sha=$(git rev-parse HEAD)
-git ls-tree --name-only "$sha" .github/workflows/   # prázdné nebo jen ruční/plánované = bez CI
-gh run list --commit "$sha"                    # běhy se objeví do pár desítek sekund
-gh run watch <id> --exit-status                # každý běh do konce
+# prázdné nebo jen ruční/plánované workflowy = bez CI
+git ls-tree --name-only "$sha" .github/workflows/
+gh run list --commit "$sha"            # běhy se objeví do pár desítek sekund
+gh run watch <id> --exit-status        # každý běh do konce
 gh run list --commit "$sha" --json workflowName,conclusion
 ```
 
@@ -74,8 +75,8 @@ Při konci práce se zeptá `gh run list --commit <sha>`. Konec zablokuje,
 když běh ještě běží, selhal, stav nejde zjistit (např. `gh` není
 přihlášené), nebo když se CI do 90 s od pushe nespustilo. Běh ve stavu
 `action_required` (čeká na schválení správcem) ani workflow, který stejně
-selhává i u jiných commitů (`gh run list --workflow <id>`), konec neblokuje. Commit bez
-workflow v `.github/workflows` nehlídá vůbec. Nový push téhož
-repozitáře nahradí sledovaný commit. Po třech zablokováních za sebou
+selhává i u jiných commitů (`gh run list --workflow <id>`), konec
+neblokuje. Commit bez workflow v `.github/workflows` nehlídá vůbec. Nový
+push téhož repozitáře nahradí sledovaný commit. Po třech zablokováních za sebou
 agenta pustí a uživateli zobrazí, co chybí. Sledují se jen repozitáře
 s remote na GitHubu.

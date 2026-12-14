@@ -52,8 +52,8 @@ celý. Platí proto ve všech projektech: **soubor programu má nejvýše 200
   `vendor/`, `node_modules/`, `third_party/`, kolekce Ansible Galaxy
   (`collections/`), minifikované soubory a generovaný výstup (`dist/`,
   `.astro/`). Data (`.json`, `.yml`) a dokumentace se nepočítají.
-- Kopie strážce a sdílených skillů z linuxadm (`scripts/agent_guard/rozvoz.py`) jsou
-  naše: limit splňují už v linuxadm.
+- Kopie strážce a sdílených skillů z linuxadm (`scripts/agent_guard/rozvoz.py`)
+  jsou naše: limit splňují už v linuxadm.
 
 ## Jak to vynucuje strážce
 
