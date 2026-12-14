@@ -40,10 +40,22 @@ class ProjectCheckTest(GuardCase):
         short, long = self.project / "ok.py", self.project / "big.py"
         short.write_text(lines(5), encoding="utf-8")
         long.write_text(lines(6), encoding="utf-8")
-        self.assertTrue(project_check.check_size(self.project, [short]))
+        skills = project_check.load_skills(self.project)
+        guard = project_check.Guard(self.project, skills, project_check.empty_state())
+        self.assertTrue(project_check.check_size(guard, [short]))
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertFalse(project_check.check_size(self.project, [long]))
+            self.assertFalse(project_check.check_size(guard, [long]))
         self.assertIn("big.py", err.getvalue())
+
+    def test_foreign_files_skipped(self) -> None:
+        """Převzatý soubor z `exclude` pravidla `max_lines` se nekontroluje."""
+        skill = self.project / "skills" / "size-skill"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(SKILL_SIZE, encoding="utf-8")
+        vendor = self.project / "vendor" / "big.py"
+        vendor.parent.mkdir()
+        vendor.write_text(lines(50), encoding="utf-8")
+        self.assertTrue(project_check.lint(self.project, ["vendor/big.py"]))
 
     def test_usage(self) -> None:
         """Bez kořene nebo s neznámým přepínačem vrací 2."""

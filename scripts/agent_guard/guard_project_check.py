@@ -9,7 +9,8 @@ s `--all` všechny soubory v gitu:
 - limit délky souborů programu (pravidlo `max_lines`, skill `modularita`),
 - `skills/*/SKILL.md`: mdl nad tělem bez YAML hlavičky (`guard_markdown`).
 
-Strážce v `scripts/agent_guard/` má vlastní kontrolu a přeskakuje se. Projektové
+Strážce v `scripts/agent_guard/` má vlastní kontrolu a přeskakuje se, stejně
+jako převzaté cizí soubory (`exclude` pravidla `max_lines` ze skillu `modularita`). Projektové
 kontroly (testy, `check_workspace.sh`, build) přidává `scripts/check.sh` projektu.
 
     guard_project_check.py <kořen> [--all]
@@ -81,8 +82,17 @@ def run_linter(name: str, argv: list[str], root: Path) -> bool:
 
 
 def lint(root: Path, files: list[str]) -> bool:
-    """Lintery podle typu souboru; True, když vše prošlo."""
-    paths = [root / f for f in files if (root / f).is_file() and not f.startswith(SKIP_PREFIX)]
+    """Lintery podle typu souboru; True, když vše prošlo.
+
+    Převzaté cizí soubory (výjimky pravidla `max_lines`) se přeskočí.
+    """
+    try:
+        guard = Guard(root, load_skills(root), empty_state())
+    except GuardConfigError as exc:
+        print(f"check: pravidla strážce nejde načíst: {exc}", file=sys.stderr)
+        return False
+    files = [f for f in files if (root / f).is_file() and not guard.is_foreign(root / f)]
+    paths = [root / f for f in files if not f.startswith(SKIP_PREFIX)]
     shells = [str(p) for p in paths if is_shell(p)]
     pythons = [str(p) for p in paths if p.suffix == ".py"]
     ok = True
@@ -92,18 +102,12 @@ def lint(root: Path, files: list[str]) -> bool:
         ok = run_linter("ruff", ["ruff", "check", "--no-cache", *pythons], root) and ok
         if (root / ".pylintrc").is_file():
             ok = run_linter("pylint", ["pylint", "--score=n", *pythons], root) and ok
-    rels = [f for f in files if (root / f).is_file()]
-    ok = lint_skills(root, rels) and ok
-    return check_size(root, paths) and ok
+    ok = lint_skills(root, files) and ok
+    return check_size(guard, paths) and ok
 
 
-def check_size(root: Path, paths: list[Path]) -> bool:
+def check_size(guard: Guard, paths: list[Path]) -> bool:
     """Limit délky souborů programu podle pravidel strážce projektu."""
-    try:
-        guard = Guard(root, load_skills(root), empty_state())
-    except GuardConfigError as exc:
-        print(f"check: pravidla strážce nejde načíst: {exc}", file=sys.stderr)
-        return False
     if guard.size_rule() is None:
         return True
     problems = guard.oversized(paths)

@@ -58,6 +58,12 @@ class SizeChecks(GuardBase):
         limits = [n for g, n in self._exceptions(rule) if PurePosixPath(rel).full_match(g)]
         return max([rule.limit, *limits])
 
+    def is_foreign(self, path: Path) -> bool:
+        """Převzatý cizí soubor (`exclude` pravidla `max_lines`, např. kolekce
+        Ansible Galaxy, `vendor/`): není náš, lintery ho nekontrolují."""
+        found = self.size_rule()
+        return found is not None and any(glob_matches(r, path, self.root) for r in found[1].exclude)
+
     def is_exceptions_file(self, path: Path) -> bool:
         """Je cesta souborem výjimek z limitu?"""
         found = self.size_rule()
