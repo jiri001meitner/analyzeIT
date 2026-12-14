@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent_guard/guard.py\" copilot preToolUse",
+        "timeoutSec": 20
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent_guard/guard.py\" copilot postToolUse",
+        "timeoutSec": 20
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "bash": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent_guard/guard.py\" copilot postToolUseFailure",
+        "timeoutSec": 20
+      }
+    ],
+    "preCompact": [
+      {
+        "type": "command",
+        "bash": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent_guard/guard.py\" copilot preCompact",
+        "timeoutSec": 20
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent_guard/guard.py\" copilot agentStop",
+        "timeoutSec": 60
+      }
+    ]
+  }
+}

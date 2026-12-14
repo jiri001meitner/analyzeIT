@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Kontrola limitu délky souborů programu (pravidlo `max_lines`, skill `modularita`).
+
+Stejná pravidla jako strážce při úpravách, ale pro zadané soubory nebo pro
+celý repozitář. Volá ji `.githooks/pre-commit` pro soubory v commitu, takže
+limit platí i pro změny mimo agenta.
+
+    guard_max_lines.py <kořen> <soubor>…   # soubory relativně ke kořeni
+    guard_max_lines.py <kořen> --all       # všechny soubory v gitu (přehled dluhu)
+
+Návratový kód 1, když některý soubor limit překračuje.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from guard_config import load_skills
+from guard_git import git_output
+from guard_rules import GuardConfigError
+from guard_session import Guard
+from guard_state import empty_state
+
+
+def tracked_files(root: Path) -> list[str]:
+    """Soubory projektu v gitu (relativně ke kořeni)."""
+    out = git_output(root, "ls-files", "-z", "--", ".") or ""
+    return [f for f in out.split("\0") if f]
+
+
+def main(argv: list[str]) -> int:
+    """Vstupní bod."""
+    if not argv:
+        print("použití: guard_max_lines.py <kořen> (<soubor>… | --all)", file=sys.stderr)
+        return 2
+    root = Path(argv[0]).resolve()
+    try:
+        guard = Guard(root, load_skills(root), empty_state())
+    except GuardConfigError as exc:
+        print(f"max_lines: pravidla nejde načíst: {exc}", file=sys.stderr)
+        return 1
+    if guard.size_rule() is None:
+        return 0
+    files = tracked_files(root) if argv[1:] == ["--all"] else argv[1:]
+    paths = [root / f for f in files if (root / f).is_file()]
+    problems = guard.oversized(paths)
+    if problems:
+        print("Soubory nad limitem délky:\n" + "\n".join(problems), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,81 @@
+---
+name: cekani-na-ci
+description: "Push do repozitáře a čekání na výsledek CI (GitHub Actions). Použij vždy před `git push` a po něm, i u pushe do jiného projektu (rozvoz strážce, kopie skillů). Strážce nepustí konec práce, dokud CI pushnutého commitu neskončí úspěchem; hlásí „CI pushnutých commitů ještě neskončilo úspěchem“, „CI commitu … běží“, „CI commitu … selhalo“ nebo „Strážce nepozná, do kterého repozitáře push šel“."
+metadata:
+  guard:
+    commands: ['\bgit\b[^;&|\n]*?\spush\b']
+    ci_after_push:
+      settle_seconds: 90
+      message: "sleduj běhy do konce (skill cekani-na-ci)"
+---
+
+# Push a čekání na CI
+
+Push není konec práce. Hotovo je, až CI pushnutého commitu skončí úspěchem.
+Pravidlo je v `AGENTS.md` („Ověřování podle dopadu změny“), tento skill je
+postup a strážce (`scripts/agent_guard`) ho vynucuje.
+
+## 1. Před pushem
+
+- Lokálně projdou kontroly cílového repozitáře. Má-li `scripts/check.sh`,
+  spusť ho. U jiného projektu platí jeho pravidla, ne pravidla linuxadm
+  (přečti jeho `AGENTS.md`).
+- Poslední CI na větvi je zelené. Na červené CI nepushuj nový commit,
+  který s opravou nesouvisí: nejdřív oprav selhání.
+
+## 2. Push
+
+- Pushuj tak, aby strážce poznal repozitář: z pracovního adresáře
+  repozitáře, přes `cd <cesta> && git push` nebo `git -C <cesta> push`
+  s doslovnou cestou. Cestu v proměnné nebo push uvnitř skriptu strážce
+  nevystopuje a CI za tebe nepohlídá (ohlásí to hned po pushi).
+- Více repozitářů pushuj klidně najednou, každý ale doslovnou cestou.
+
+## 3. Po pushi
+
+Nejdřív zjisti, jestli repozitář CI vůbec má. Strážce to ohlásí hned ve
+výsledku pushe („… nemá v commitu … žádný workflow … spouštěný pushem, CI se nespustí“);
+Workflow jen s `workflow_dispatch`, `workflow_call`, `schedule` nebo
+`repository_dispatch` push nespustí, strážce na něj nečeká.
+pak oddíl 3 končí a uživateli hlas „repozitář nemá CI“.
+
+```bash
+sha=$(git rev-parse HEAD)
+git ls-tree --name-only "$sha" .github/workflows/   # prázdné nebo jen ruční/plánované = bez CI
+gh run list --commit "$sha"                    # běhy se objeví do pár desítek sekund
+gh run watch <id> --exit-status                # každý běh do konce
+gh run list --commit "$sha" --json workflowName,conclusion
+```
+
+- Běhy se nemusí objevit hned. Workflow, který se změny netýká (filtr
+  `paths`), se nespustí vůbec; repozitář bez běhů po 90 s strážce bere jako
+  repozitář bez CI.
+- **Varování** v anotacích běhu (`gh run view <id>`, oddíl ANNOTATIONS),
+  např. „Node.js 20 is deprecated“, se řeší jako selhání, i když je běh
+  `success` (AGENTS.md, kapitola 8, skill `aktualni-verze`). Strážce
+  varování zatím nehlídá.
+- **`action_required`** u pushe do cizího repozitáře není selhání: běh čeká,
+  až ho schválí správce (první příspěvek z forku). Neopravuj nic a nepushuj
+  znovu; uživateli ohlas, že CI čeká na schválení, a výsledek zkontroluj,
+  až proběhne (skill `prispivani-do-cizich-projektu`, oddíl 3, bod 3).
+- **Workflow rozbitý v repozitáři** (stejný závěr i u posledních nejméně
+  5 dokončených běhů jiných commitů, např. upstream „Auto approve Dependabot
+  PRs“ se `startup_failure` u každého PR) není selhání tvého commitu: oprava
+  ani push nic nezmění. Strážce ho neblokuje; uživateli ho ohlas jako fakt.
+- **Selhání** oprav, commitni a pushni znovu, pak sleduj nový commit.
+  Logy čti filtrem (`skills/cteni-logu-bez-tajemstvi`).
+- Uživateli hlas výsledek CI (který workflow, `success`/`failure`), ne jen
+  „pushnuto“.
+
+## 4. Co dělá strážce
+
+Po úspěšném `git push` si zapíše repozitář a pushnutý commit (`HEAD`).
+Při konci práce se zeptá `gh run list --commit <sha>`. Konec zablokuje,
+když běh ještě běží, selhal, stav nejde zjistit (např. `gh` není
+přihlášené), nebo když se CI do 90 s od pushe nespustilo. Běh ve stavu
+`action_required` (čeká na schválení správcem) ani workflow, který stejně
+selhává i u jiných commitů (`gh run list --workflow <id>`), konec neblokuje. Commit bez
+workflow v `.github/workflows` nehlídá vůbec. Nový push téhož
+repozitáře nahradí sledovaný commit. Po třech zablokováních za sebou
+agenta pustí a uživateli zobrazí, co chybí. Sledují se jen repozitáře
+s remote na GitHubu.

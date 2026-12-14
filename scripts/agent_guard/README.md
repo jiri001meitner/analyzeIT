@@ -1,0 +1,313 @@
+# Strážce skillů (`agent_guard`)
+
+Skilly a pravidla v `AGENTS.md` fungují, jen když je agent opravdu použije.
+Text pokynu to nezaručí. Strážce to vynutí na úrovni prostředí:
+
+1. **Skill před akcí.** Úprava souboru nebo příkaz, který odpovídá spouštěči
+   skillu, se zamítne, dokud agent v této session `SKILL.md` nenačetl.
+   Zhuštění kontextu stav vynuluje: obsah skillu už v kontextu není, takže
+   ho agent musí načíst znovu.
+2. **Ověření před koncem.** Po úpravě souborů, ke kterým skill předepisuje
+   ověření, nejde práci ukončit, dokud ověření úspěšně neproběhne.
+3. **Cizí repozitáře.** Commit, push, PR nebo komentář do repozitáře, jehož
+   vzdálený repozitář nepatří vlastníkům z `own_owners`, vyžaduje skill
+   `prispivani-do-cizich-projektu`. Odesílaný text nesmí obsahovat zakázané
+   vzory a odeslání ven musí schválit uživatel.
+4. **Nejvyšší dostupné verze.** Po úpravě workflowu nebo `requirements*.txt`
+   nejde práci ukončit bez úspěšného `versions.py` (skill `aktualni-verze`,
+   běžné ověření `verify`).
+5. **CI po pushi.** Po `git push` nejde práci ukončit, dokud CI pushnutého
+   commitu neskončí úspěchem (skill `cekani-na-ci`, klíč `ci_after_push`).
+   Nemá-li commit workflow v `.github/workflows`, strážce to agentovi ohlásí
+   hned ve výsledku pushe, aby na CI nečekal.
+6. **Modularita.** Soubor programu má nejvýše 200 řádků (skill `modularita`,
+   klíč `max_lines`). Zápis, po kterém by soubor limit překročil a nebyl
+   menší než předtím, se zamítne; upravený soubor nad limitem (i příkazem
+   v shellu) nepustí konec práce. Výjimky smí zapsat jen uživatel osobně
+   (`modularita-vyjimky.txt`); úpravu tohoto souboru agentem strážce zamítne.
+   Stejnou kontrolu dělá `.githooks/pre-commit` pro soubory v commitu
+   (`guard_max_lines.py`).
+
+Strážce nic nerozhoduje „podle uvážení“. Pravidla jsou v blocích
+`metadata.guard` ve frontmatteru skillů a jejich dodržení se dá otestovat.
+
+## Blok `metadata.guard` ve `SKILL.md`
+
+Povinný v každém skillu, i prázdný (`guard: {}` pod `metadata:`), aby se při
+psaní skillu spouštěče vždy promyslely.
+
+Skilly načítají nativně i nástroje (Claude Code, Codex, Gemini/agy) přes
+symlinky `.claude/skills` a `.agents/skills`. Frontmatter proto musí odpovídat
+[specifikaci Agent Skills](https://agentskills.io/specification): platný YAML
+(popis s `: ` dej do uvozovek) a na nejvyšší úrovni jen `name`, `description`,
+`license`, `compatibility`, `metadata` a `allowed-tools`. Validátor
+`skills-ref` jiná pole odmítá, proto je blok strážce pod `metadata`. Strážce
+`guard` na nejvyšší úrovni odmítne jako chybu konfigurace.
+
+```yaml
+metadata:
+  guard:
+    paths:                       # úprava souboru vyžaduje načtení skillu
+      - "roles/*/templates/**/Caddyfile*.j2"     # glob relativně ke kořeni
+      - {glob: "inventory/**/*.yml", contains: "caddy_extra_config"}
+      - "~/docker/icinga/**"                       # mimo repozitář
+    commands:                    # regexy na příkaz v shellu
+      - '\bansible-playbook\b'
+    requires:                    # soubory, které se musí přečíst spolu se skillem
+      - "~/weby/knowledge/standardy/zakladni-pravidla.md"
+    verify:                      # po úpravě souborů z paths musí proběhnout
+      - paths: ["roles/*/templates/**/Caddyfile*.j2"]
+        commands: ['check_caddy_format\.py']   # úspěšný příkaz (stačí jeden)
+        reads: ["**/*.png"]                    # nebo přečtení souboru
+        message: "spusť check_caddy_format.py"
+    foreign_repos:               # jen skill pro přispívání do cizích projektů
+      own_owners: [jiri001meitner]
+      forbid: ['Co-Authored-By:\s*Claude']     # regexy, bez ohledu na velikost
+      confirm: true                            # push, PR, komentář schválí uživatel
+    ci_after_push:               # jen skill cekani-na-ci
+      settle_seconds: 90                       # bez běhů CI po této době repo CI nemá
+      message: "sleduj běhy do konce"
+    max_lines:                   # jen skill modularita: limit délky souborů
+      limit: 200
+      paths: ["**/*.py"]                       # na které soubory se vztahuje
+      exclude: ["**/vendor/**"]                # převzaté cizí soubory
+      exceptions: "modularita-vyjimky.txt"     # výjimky zapisuje jen uživatel
+      message: "navrhni výjimku uživateli"
+    revision:                    # lhůty revize pravidel (mapa, nebo seznam map)
+      - file: "~/weby/knowledge/standardy/INDEX.md"
+        pattern: 'Revize nejpozději: (\d{4}-\d{2}-\d{2})'   # skupina = datum
+        message: "postup revize"
+    isolate:                     # náročný příkaz jen přes obal s limity
+      commands: ['(?:^|[;&|(]\s*)magick\b']   # regexy na příkaz
+      wrapper: 'skills/izolovane-testy/scripts/izolovane\.sh'   # musí být v příkazu
+      message: "proč a jak"
+```
+
+`requires` doplní spouštěče skillu o povinné soubory: akce pod skillem
+projde, až když agent od posledního zhuštění kontextu načetl skill a přečetl
+i každý uvedený soubor (nástrojem Read nebo `cat`/`sed`/`head`, i přes
+symlink). Slouží pro závazná pravidla, která leží mimo skill, např. sdílené
+standardy webů v `knowledge/weby/standardy/`. Neexistující soubor je chyba
+konfigurace.
+
+`revision` (jedna lhůta nebo seznam) zastaví akce pod skillem, když datum zachycené regexem
+`pattern` v souboru `file` už uplynulo (nebo chybí či je neplatné), a ukáže
+`message` s postupem revize. Kontroluje se až po načtení skillu a povinných
+souborů. Slouží pro pravidla, která popisují měnící se stav světa (např.
+podporu funkcí v prohlížečích, skill `revize-standardu-webu`).
+Neexistující soubor je chyba konfigurace.
+
+`isolate` zamítne příkaz, který odpovídá `commands` a neobsahuje `wrapper`,
+i když agent skill načetl. Slouží k vynucení limitů u příkazů, které mohou
+vyčerpat paměť nebo disk (skill `izolovane-testy`).
+
+Úprava souboru v `skills/<nazev>/` (skripty skillu), i přes symlink, vyžaduje
+načtení `skills/<nazev>/SKILL.md` automaticky. Přečtení jiného souboru ze
+složky skillu (např. `references/`) se za načtení skillu nepočítá.
+
+`ci_after_push` sleduje úspěšné `git push` v repozitářích s remote na
+GitHubu: zapíše si kořen repozitáře a `HEAD` (cestu bere z pracovního
+adresáře, `cd` a `git -C`). Při `Stop` se pro každý sledovaný commit
+zeptá `gh run list --commit <sha>` a konec zablokuje, když běh běží, selhal,
+stav nejde zjistit, nebo se CI do `settle_seconds` od pushe nespustilo.
+Commit, který nemá v `.github/workflows` workflow spouštěný pushem, CI
+spustit nemůže, takže na něj nečeká. Za spouštěný pushem se nepočítá workflow
+jen se spouštěči `workflow_dispatch`, `workflow_call`, `schedule`
+a `repository_dispatch` (`guard_ci_workflows.py`). Hotové commity z evidence vyřadí, nový push téhož repozitáře nahradí starý.
+Push s cestou v proměnné nebo ve skriptu nevystopuje a hned to agentovi
+ohlásí.
+
+`contains` se vyhodnocuje proti současnému obsahu souboru i proti novému textu
+úpravy. Globy používají `**` pro libovolný počet adresářů
+(`PurePath.full_match`).
+
+## Jak strážce pozná, co agent udělal
+
+| Událost | Co se zaznamená |
+|---|---|
+| čtení souboru (Read, nebo `cat`/`sed`/`head` na `skills/*/SKILL.md`), i přes symlink `.claude/skills` či `.agents/skills` (porovnává se skutečná cesta) | skill je načtený |
+| úspěšné nativní načtení nástrojem `Skill` (`PostToolUse`, jen skill projektu) | skill je načtený |
+| úprava nástrojem (Edit, Write, MultiEdit, NotebookEdit) | soubor upravený |
+| příkaz v shellu | před a po běhu se porovná `git status` projektu; změněné soubory se počítají jako upravené a agent dostane zpětnou vazbu, pokud spadají pod nenačtený skill |
+| úspěšný příkaz odpovídající `verify.commands` | ověření proběhlo (neúspěšný se nepočítá) |
+| úspěšný `git push` (je-li skill s `ci_after_push`) | repozitář a pushnutý commit; při konci práce se ověří jeho CI |
+| zhuštění kontextu | načtené skilly se vynulují |
+
+Stav je pro každou session a každého subagenta zvlášť
+v `${XDG_STATE_HOME:-~/.local/state}/agent-guard/` a po 14 dnech se maže.
+
+Zablokování konce práce má strop: po třech po sobě jdoucích pokusech
+strážce agenta pustí a uživateli zobrazí, které ověření chybí. Bez stropu by
+se agent zacyklil, kdyby ověření nešlo provést (např. nedostupný host).
+
+## Napojení na agenty
+
+Jádro (`Guard` v `guard_session.py`) je jedno pro všechny agenty. Agenti se liší jen
+formátem hooků: adaptér `guard_agent_<agent>.py` (seznam v `guard_agents.py`) převede událost agenta na
+normalizovanou `Event` (`pre_edit`, `pre_bash`, `post_read`, `post_bash`,
+`bash_failed`, `bash_pending`, `compacted`, `stop`…) a rozhodnutí jádra zpět do formátu
+agenta. Adaptér neobsahuje žádnou politiku, takže se strážce v jednotlivých
+agentech nemůže chovat jinak. `tests/test_agents.py` posílá stejné scénáře
+ve formátu každého agenta a vyžaduje stejný výsledek; nový adaptér bez
+testů shody test odmítne.
+
+| Agent | Hooky | Volání | Poznámky |
+|---|---|---|---|
+| Claude Code | `.claude/settings.json` | `guard.py claude` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `SessionStart` (compact), `Stop` |
+| Codex CLI | `.codex/hooks.json` | `guard.py codex` | úpravy jdou přes `apply_patch` (cesty z patche), skilly čte shellem; exit kód příkazu není v `PostToolUse`, adaptér ho čte z konce transcriptu; obrázky otevřené přes `view_image` (i uvnitř `exec`) hook nevolají, adaptér je při každém hooku bere z položek `ImageView` v transcriptu jako čtení (ověření `reads`), každé jen jednou; `ask` Codex nepodporuje, strážce místo něj zamítne s prosbou o souhlas uživatele; projektové hooky je třeba v Codexu jednou schválit (`/hooks`), po změně souboru znovu |
+| Antigravity (`agy`) | `.agents/hooks.json` | `guard.py antigravity` | nástroje `read_file`, `edit_file`, `write_file`, `run_command` (parametr `Path`; názvy z dokumentace IDE `view_file`, `*_file_content` se přijímají také); `PostToolUse` neumí předat zprávu modelu, jádro ji odloží a předá v `PreInvocation`; exit kód příkazu `PostToolUse` nenese (`error` je prázdné i při selhání) a do transcriptu ho agy zapíše až po hooku, proto se výsledek dořeší při dalším hooku (`bash_pending`); opakovaný `Stop` pozná podle `executionNum` (`continuationActive` je vždy `false`); událost zhuštění kontextu agy nemá, takže se načtené skilly po zhuštění nevynulují |
+| Copilot CLI | `.github/hooks/agent-guard.json` | `guard.py copilot <událost>` | payload neobsahuje název události, předává ho příkaz; `preToolUse` nemá kanál pro zprávu o vnitřní chybě |
+| Orchestrátor (lokální agenti, Ollama) | `.orchestrator-hooks.json` | `guard.py orchestrator` | orchestrátor (`~/bin/orchestrator_go`) volá strážce sám před a po svých nástrojích (`read_file`, `write_file`, `edit_file`, `delete_file`, `execute_command`), `stop` na konci smyčky nástrojů a `compacted` při ořezu kontextu; `ask` neumí, zamítne; externí agenty (Claude Code, Codex, agy) orchestrátor spouští s jejich vlastními hooky |
+
+### Souběžní agenti ve stejném stromu
+
+Změny, které příkaz udělal, strážce zjistí porovnáním `git status` před ním
+a po něm. Pracuje-li ve stejném stromu souběžně jiný agent, jeho změny by se
+přičetly cizímu příkazu (a ten by pak musel ověřovat cizí práci). Každá
+session proto zapisuje okna svých akcí do sdíleného deníku
+`~/.local/state/agent-guard/activity.json` (záznamy starší 2 h se mažou)
+a změněný soubor se přičte (`guard_activity.py`):
+
+1. úpravě nástrojem (`Edit`, `apply_patch`…), která si cestu nárokovala a jejíž
+   okno obsahuje čas změny (mtime, nejdřív začátek zjišťující akce);
+2. jinak příkazu, jehož okno čas změny obsahuje: přednost mají příkazy, které
+   soubor zmiňují (cestou nebo názvem), pak nejužší okno;
+3. jinak session, která změnu zjistila (např. úprava v editoru).
+
+Cizí změny strážce ohlásí („udělala souběžně jiná session … nepřičítají se
+ti“) a ověření za ně nevyžaduje. Přesně se autor pozná jen u úprav nástrojem;
+body 2 a 3 jsou úsudek (souběžné příkazy shellu, které soubor nezmiňují,
+rozhodne šířka okna).
+
+Soubory s hooky Codexu, Antigravity, Copilotu a orchestrátoru se generují z adaptérů
+(`config()`); `rozvoz.py` je zapisuje a `tests/test_repo_skills.py` hlídá,
+že se v repozitáři shodují s adaptéry. Hooky volají strážce z kořene gitu
+(`git rev-parse --show-toplevel`).
+
+Ověření v reálném běhu (2026-11-29): Codex CLI 0.172 zamítl úpravu pod
+nenačteným skillem, po načtení ji pustil a zablokoval konec práce bez
+ověření. Antigravity CLI 1.5.19: zamítnutí úpravy pod nenačteným skillem,
+uznání načtení přes `read_file`, zpětná vazba po úpravě shellem
+v `PreInvocation`, blokace konce bez ověření, neuznání selhaného ověření
+(exit kód z transcriptu) a strop blokací. Formáty v `tests/test_agents.py`
+odpovídají zachyceným událostem. Copilot CLI na stanici není, adaptér je jen
+podle dokumentace a živě neověřený. Copilot podle dokumentace čte
+i `.claude/settings.json`, takže může strážce volat dvakrát; jádro je vůči
+tomu odolné (rozhodnutí je stejné), jen se dřív vyčerpá strop blokací konce.
+
+Při vnitřní chybě (např. neplatný blok `guard`) strážce akci propustí
+a uživateli zobrazí `agent-guard nefunguje…`. Kdyby v takové situaci
+blokoval, agent by nemohl pracovat ani chybu opravit.
+
+## Omezení
+
+- Změny z shellu se poznají jen v rámci gitu projektu. Soubory mimo
+  repozitář hlídá jen Edit/Write.
+- Spouštěč příkazu je regex na text příkazu. Příkaz skrytý ve skriptu
+  nebo v proměnné ho mine.
+- Ověření typu `reads` dokládá, že agent soubor otevřel, ne že ho opravdu
+  prohlédl.
+
+## Testy a kontrola kódu
+
+```bash
+scripts/agent_guard/check.sh   # ruff, mypy --strict, pylint 10/10, unit testy
+```
+
+`check.sh` pouští nástroje v izolovaném prostředí (`~/.cache/agent-guard/`)
+s pevnými verzemi z `requirements-dev.txt`. Pravidla ruffu (`ruff.toml`)
+odpovídají nejpřísnějšímu cíli rozvozu (docker-compose-apt-repo), aby kopie
+prošly CI všech cílů; `ruff.toml` se do cílů nekopíruje, tam platí jejich
+konfigurace. Strážce potřebuje Python 3.13 (`PurePath.full_match`).
+
+Testy jsou psané pro `unittest` (`self.assert…`), ne holým `assert`:
+Python s `-O` holé asserty vypustí a test pak nic neověří (ruff `S101`).
+Spustí je `python3 -m unittest discover -s tests` i pytest. Testy nespouštějí
+shell: změnu souborů, kterou by udělal příkaz, provede test sám mezi hookem
+před příkazem a po něm.
+
+Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
+
+| Modul | Odpovědnost |
+|---|---|
+| `guard.py` | vstupní bod hooků (`run`, `main`) |
+| `guard_rules.py`, `guard_frontmatter.py`, `guard_config.py` | datové typy pravidel, frontmatter, načtení `metadata.guard` |
+| `guard_paths.py`, `guard_state.py` | cesty a globy, stav sessions |
+| `guard_core.py`, `guard_session.py` | základ jádra (načtené skilly) a události session |
+| `guard_checks_*.py` | kontroly: cizí repozitáře a `isolate`, CI, `verify`, `max_lines`, přiřazení změn (`activity`) |
+| `guard_activity.py` | sdílený deník aktivity sessions (přiřazení změn autorovi) |
+| `guard_events.py` | normalizované události → volání jádra |
+| `guard_agent_types.py`, `guard_agent_*.py`, `guard_agents.py` | typy událostí, adaptéry agentů, jejich seznam |
+| `guard_git.py`, `guard_ci_status.py`, `guard_outgoing.py` | git a spouštění programů, stav CI, odchozí akce |
+| `guard_max_lines.py` | kontrola délky souborů z příkazové řádky (pre-commit) |
+| `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
+
+Programy (git, gh) strážce spouští jen přes `run_tool` v `guard_git.py`: absolutní
+cesta z `PATH`, seznam argumentů, bez shellu. Je to jediné místo s výjimkou
+z linteru (`noqa: S603`, ruff nepozná ověřený vstup); `check.sh` jinou
+nepustí.
+
+| Soubor | Co testuje | Shodný všude |
+|---|---|---|
+| `tests/test_guard_*.py` | jádro a adaptér Claude Code na umělých skillech (podle oblasti) | ano |
+| `tests/test_agents.py` | shoda adaptérů: stejné scénáře ve formátu všech agentů | ano |
+| `tests/test_repo_skills.py` | skilly repozitáře: blok guard, frontmatter podle specifikace, symlinky, hooky v `.claude/settings.json` a soubory s hooky ostatních agentů | ano |
+| `tests/test_repo_triggers.py` | spouštěče konkrétních skillů repozitáře | ne (volitelný) |
+| `tests/test_versions.py` | kontrola verzí (`versions.py`) s podvrženými zdroji | ano |
+| `tests/test_rozvoz.py` | rozvoz do cílů | ne (jen linuxadm) |
+| `tests/test_projekty.py` | evidence projektů (`projekty.py`, `projekty.toml`) | ne (jen linuxadm) |
+| `tests/guard_module.py`, `tests/guard_fixtures.py`, `tests/guard_case.py`, `tests/guard_drivers*.py` | načtení modulů, přípravky, session a ovladače agentů pro testy | ano |
+
+`.githooks/pre-commit` pouští `check.sh` nad obsahem indexu při změně
+strážce, skillu, symlinků skillů, hooků agentů (`.claude/settings.json`,
+`.codex/`, `.agents/`, `.github/hooks/`) nebo evidence projektů (`projekty.toml`).
+
+## Strážce v dalších repozitářích
+
+Kanonická verze je v `linuxadm/scripts/agent_guard`, stejně jako sdílené
+skilly `web-uprava`, `web-zalozeni` a `web-overeni` v `linuxadm/skills/`.
+Do ostatních projektů je kopíruje `rozvoz.py`. Cíle bere z evidence
+projektů `projekty.toml` v kořeni linuxadm (jediný seznam všech projektů,
+modul `projekty.py`); nový projekt se do ní zapíše hned při založení (skill
+`zakladani-repozitare`):
+
+```bash
+scripts/agent_guard/rozvoz.py --check   # jen rozdíly, kód 1 při rozdílu
+scripts/agent_guard/rozvoz.py           # srovná všechny cíle
+scripts/agent_guard/rozvoz.py --only ~/docker/novy   # jen jeden projekt
+scripts/agent_guard/rozvoz.py --verify  # kontroly ve všech cílech i bez rozdílů
+scripts/agent_guard/rozvoz.py --cele    # navíc celé kontroly cílů (check.sh), jen na pokyn uživatele
+```
+
+Kromě rozdílů vypíše, co projektu chybí ze základu podle skillu
+`zakladani-repozitare` (`AGENTS.md` a symlinky na něj, `SECURITY.md`,
+`ARCHITECTURE.md`, `knowledge/INDEX.md`, `skills/INDEX.md`, `.gitignore`,
+`.githooks/pre-commit`, zapnutý `core.hooksPath`), a vlastní repozitáře na
+stanici, které v evidenci nejsou (hledá v `[hledani]`; klony, zálohy a forky
+patří do `[[ignorovat]]` s důvodem). Základ rozvoz nevytváří, obsah těch
+souborů je věc projektu; doplní ho agent podle skillu.
+
+Skript zkopíruje strážce a soubory označené „shodný všude“, sdílené skilly
+(`aktualni-verze`, `cekani-na-ci` a `modularita` do všech cílů, `web-*` do webových)
+a jejich řádky v `skills/INDEX.md`, sdílené nástroje podle pole `nastroje`
+v `projekty.toml` (`SHARED_TOOLS` v `rozvoz_sync.py`, např. `akademicke_prace`
+do PRAVO; jen kód a testy, skill projektu zůstává), zajistí symlinky skillů, hooky
+v `.claude/settings.json` (cizí hooky zachová), soubory s hooky ostatních
+agentů (soubor s cizími hooky odmítne přepsat) a krok v `.githooks/pre-commit`
+(zastaralý krok nahradí). Soubor strážce, který v linuxadm už není, v cíli
+smaže. Po změně cíle (a s `--verify` vždy) testuje v cíli jen rozvezené
+soubory: testy strážce a testy sdílených skriptů skillů
+(`skills/*/scripts/tests`). Celé kontroly cíle (`scripts/check.sh`, jinak
+`npm run build`; u webů úplné ověření s prohlížeči a čtečkou) spustí jen
+s `--cele`, a to jen na výslovný pokyn uživatele; cíl bez nich ohlásí. Kontroly cílů běží souběžně (cíl = vlákno, nejvýše počet CPU) a výstup
+každého cíle se vypíše vcelku, až doběhne. Selhání ohlásí a vrátí kód 1, takový cíl se necommituje. Po commitu
+a pushi cíle se čeká na výsledek jeho CI (AGENTS.md, „Ověřování podle dopadu
+změny“). Změnu strážce nebo sdíleného skillu dělej v linuxadm a pak spusť
+rozvoz; kopie neupravuj samostatně. Spouštěče projektových skillů (`metadata.guard`)
+rozvoz neřeší.
+
+Podprojekt s vlastním `skills/` uvnitř repozitáře (např. `~/bin/typst_to_pdf`)
+kopii nepotřebuje: jeho `.claude/settings.json` volá strážce nadřazeného
+repozitáře a kořenem je `CLAUDE_PROJECT_DIR`, tedy adresář podprojektu.
+Ostatní agenti `CLAUDE_PROJECT_DIR` nemají, kořenem je pro ně repozitář, ve
+kterém strážce leží; skilly podprojektu tam strážce nevynucuje.

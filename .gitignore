@@ -110,8 +110,11 @@ docker-compose.local.yml
 
 # --- AI Agents, Runtime State, and Brain Memory ---
 .orchestrator/
-.codex/
-.claude/
+.codex/*
+!.codex/hooks.json
+.claude/*
+!.claude/settings.json
+!.claude/skills
 .gemini/
 /runtime/
 /brain/
