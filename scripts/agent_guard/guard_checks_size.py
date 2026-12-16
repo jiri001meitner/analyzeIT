@@ -4,7 +4,8 @@ Soubor nad limitem nesmí vzniknout ani narůst; úprava, která ho zmenšuje,
 projde (jinak by ho nešlo rozdělit). Práci nejde ukončit, dokud upravený
 soubor limit nesplní. Výjimky (glob a vyšší limit) zapisuje jen uživatel do
 souboru výjimek; jeho úpravu agentem strážce zamítne a změnu příkazem
-nepustí do konce práce.
+nepustí do konce práce. Totéž platí pro evidenci výjimek z ruff
+(`ruff-vyjimky.txt`, `guard_ruff_noqa.py`).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from guard_agent_types import Decision
 from guard_core import GuardBase
 from guard_git import file_text, git_output, rel_to_root
 from guard_paths import glob_matches
+from guard_ruff_noqa import EXCEPTIONS as RUFF_EXCEPTIONS
 from guard_rules import SizeRule, Skill
 
 # Řádek souboru výjimek: glob a limit (zbytek za # je důvod).
@@ -65,9 +67,12 @@ class SizeChecks(GuardBase):
         return found is not None and any(glob_matches(r, path, self.root) for r in found[1].exclude)
 
     def is_exceptions_file(self, path: Path) -> bool:
-        """Je cesta souborem výjimek z limitu?"""
+        """Je cesta souborem výjimek (z limitu délky nebo z ruff)?"""
+        rel = rel_to_root(path, self.root)
+        if rel == RUFF_EXCEPTIONS:
+            return True
         found = self.size_rule()
-        return found is not None and rel_to_root(path, self.root) == found[1].exceptions
+        return found is not None and rel == found[1].exceptions
 
     def _advice(self) -> str:
         found = self.size_rule()
@@ -81,8 +86,8 @@ class SizeChecks(GuardBase):
         if self.is_exceptions_file(path):
             return Decision(
                 "deny",
-                f"Soubor výjimek z limitu délky ({rel_to_root(path, self.root)}) upravuje "
-                "jen uživatel osobně. Navrhni mu výjimku i s důvodem, nezapisuj ji.",
+                f"Soubor výjimek ({rel_to_root(path, self.root)}) upravuje jen uživatel "
+                "osobně. Navrhni mu výjimku i s důvodem, nezapisuj ji.",
             )
         limit = self.size_limit(path)
         if limit is None or result is None:

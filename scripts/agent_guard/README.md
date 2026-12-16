@@ -215,10 +215,17 @@ scripts/agent_guard/check.sh   # ruff, mypy --strict, pylint 10/10, unit testy
 ```
 
 `check.sh` pouští nástroje v izolovaném prostředí (`~/.cache/agent-guard/`)
-s pevnými verzemi z `requirements-dev.txt`. Pravidla ruffu (`ruff.toml`)
-odpovídají nejpřísnějšímu cíli rozvozu (docker-compose-apt-repo), aby kopie
-prošly CI všech cílů; `ruff.toml` se do cílů nekopíruje, tam platí jejich
-konfigurace. Strážce potřebuje Python 3.13 (`PurePath.full_match`).
+s pevnými verzemi z `requirements-dev.txt`. Pravidla ruffu (`ruff.toml`) jsou
+společný základ všech projektů (`ruff_zaklad.toml`) a navíc pravidla
+nejpřísnějšího cíle rozvozu (docker-compose-apt-repo), aby kopie prošly CI
+všech cílů; `ruff.toml` se do cílů nekopíruje. `ruff_zaklad.toml` se rozváží:
+každá konfigurace ruff projektu (`ruff.toml`, `.ruff.toml`, `pyproject.toml`)
+ho převezme přes `extend` a smí jen přidat pravidla a nastavit povolené klíče
+(skill `zakladani-repozitare`, oddíl 3). Že to tak je, kontroluje
+`guard_ruff_config.py` v `check.sh` projektu i v `rozvoz.py --check`; každý
+`noqa` musí mít řádek v registru `ruff-vyjimky.txt`, který upravuje jen
+uživatel (`guard_ruff_noqa.py`). Ruff běží ve verzi z `requirements-dev.txt`
+i v kontrole projektu (`guard_tools.pinned`), ne v systémové. Strážce potřebuje Python 3.13 (`PurePath.full_match`).
 
 Testy jsou psané pro `unittest` (`self.assert…`), ne holým `assert`:
 Python s `-O` holé asserty vypustí a test pak nic neověří (ruff `S101`).
@@ -241,13 +248,17 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 | `guard_git.py`, `guard_ci_status.py`, `guard_outgoing.py` | git a spouštění programů, stav CI, odchozí akce |
 | `guard_max_lines.py` | kontrola délky souborů z příkazové řádky (pre-commit) |
 | `guard_project_check.py`, `guard_markdown.py` | společný základ `scripts/check.sh` projektů: lintery změněných souborů, limit délky a mdl nad `skills/*/SKILL.md` bez YAML hlavičky (styl z `.mdlrc`, jinak `.mdl_style.rb`; kopie sdílených skillů jen v linuxadm) |
+| `guard_ruff_config.py`, `ruff_zaklad.toml` | společný základ pravidel ruff a kontrola, že ho konfigurace projektu (i vnořené) přebírají, neoslabují a nevracejí pravidla, která základ vypíná |
+| `guard_ruff_noqa.py` | každý `noqa` s kódem a se schváleným řádkem v `ruff-vyjimky.txt` |
+| `guard_tools.py` | izolované prostředí s nástroji v pevných verzích (`pinned`) |
+| `vnejsi_web.py` | stahování v linuxadm (`fetch`: jen HTTPS a HTTP na loopback, bez přesměrování z venku na loopback, tajné hlavičky jen na původní adresu); nerozváží se |
 | `guard_shared.py` | seznam sdílených skillů pro rozvoz i kontroly, poznání kanonického repozitáře |
-| `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
+| `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `rozvoz_index.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
 
-Programy (git, gh) strážce spouští jen přes `run_tool` v `guard_git.py`: absolutní
-cesta z `PATH`, seznam argumentů, bez shellu. Je to jediné místo s výjimkou
-z linteru (`noqa: S603`, ruff nepozná ověřený vstup); `check.sh` jinou
-nepustí.
+Programy (git, gh) strážce spouští `run_tool` v `guard_git.py`: seznam
+argumentů, bez shellu, program z `PATH`. Výjimku z linteru strážce nemá;
+`S603` vypíná společný základ (`ruff_zaklad.toml`, rozhodl uživatel
+16. 12. 2026).
 
 | Soubor | Co testuje | Shodný všude |
 |---|---|---|
@@ -255,6 +266,9 @@ nepustí.
 | `tests/test_agents.py` | shoda adaptérů: stejné scénáře ve formátu všech agentů | ano |
 | `tests/test_repo_skills.py` | skilly repozitáře: blok guard, frontmatter podle specifikace, symlinky, hooky v `.claude/settings.json` a soubory s hooky ostatních agentů | ano |
 | `tests/test_repo_triggers.py` | spouštěče konkrétních skillů repozitáře | ne (volitelný) |
+| `tests/test_guard_ruff_config.py` | kontrola konfigurace ruff proti základu | ano |
+| `tests/test_guard_ruff_noqa.py` | `noqa` jen s kódem a schváleným řádkem registru | ano |
+| `tests/test_vnejsi_web.py` | stahování jen HTTPS a z loopbacku, odmítnutí přesměrování na loopback, tajné hlavičky jen na původní adresu | ne (jen linuxadm) |
 | `tests/test_versions.py` | kontrola verzí (`versions.py`) s podvrženými zdroji | ano |
 | `tests/test_rozvoz.py` | rozvoz do cílů | ne (jen linuxadm) |
 | `tests/test_projekty.py` | evidence projektů (`projekty.py`, `projekty.toml`) | ne (jen linuxadm) |

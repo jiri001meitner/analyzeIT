@@ -1,6 +1,6 @@
 """Git pro strážce skillů: spouštění programů, cesty a snímky `git status`.
 
-Spouštění programů má jediné místo (`run_tool`). Stav CI je v
+Programy spouští `run_tool` (seznam argumentů, bez shellu). Stav CI je v
 `guard_ci_status.py`, odchozí akce (commit, push, PR) v `guard_outgoing.py`.
 Modul nezná skilly ani stav session.
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 import contextlib
 import os
 import re
-import shutil
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -47,17 +46,13 @@ def file_text(path: Path) -> str:
 def run_tool(
     argv: Sequence[str], cwd: Path, timeout: float = TOOL_TIMEOUT
 ) -> subprocess.CompletedProcess[str]:
-    """Spustí program a vrátí jeho výsledek; jediné místo, kde se spouští procesy.
+    """Spustí program seznamem argumentů bez shellu; program se hledá v `PATH`.
 
-    Program se hledá v `PATH` a spouští se absolutní cestou, argumenty jdou
-    seznamem, bez shellu. Chybějící program vyvolá `FileNotFoundError`,
+    Výstup se zachytí jako text. Chybějící program vyvolá `FileNotFoundError`,
     překročení času `subprocess.TimeoutExpired`; nenulový návratový kód ne.
     """
-    program = shutil.which(argv[0])
-    if program is None:
-        raise FileNotFoundError(f"program {argv[0]} není v PATH")
-    return subprocess.run(  # noqa: S603 - absolutní cesta, seznam argumentů, bez shellu
-        [program, *argv[1:]],
+    return subprocess.run(
+        list(argv),
         cwd=cwd,
         capture_output=True,
         text=True,

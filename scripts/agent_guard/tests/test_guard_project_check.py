@@ -55,7 +55,18 @@ class ProjectCheckTest(GuardCase):
         vendor = self.project / "vendor" / "big.py"
         vendor.parent.mkdir()
         vendor.write_text(lines(50), encoding="utf-8")
+        base = self.project / "scripts" / "agent_guard" / "ruff_zaklad.toml"
+        base.parent.mkdir(parents=True)
+        base.write_text("line-length = 100\n", encoding="utf-8")
+        extend = 'extend = "scripts/agent_guard/ruff_zaklad.toml"\n'
+        (self.project / "ruff.toml").write_text(extend, encoding="utf-8")
         self.assertTrue(project_check.lint(self.project, ["vendor/big.py"]))
+
+    def test_ruff_gaps_fail_check(self) -> None:
+        """Bez konfigurace ruff na základu kontrola projektu selže a řekne proč."""
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertFalse(project_check.lint(self.project, []))
+        self.assertIn("ruff_zaklad.toml", err.getvalue())
 
     def test_usage(self) -> None:
         """Bez kořene nebo s neznámým přepínačem vrací 2."""

@@ -5,7 +5,10 @@ Zkontroluje změněné soubory projektu (proti `HEAD`, včetně nesledovaných),
 s `--all` všechny soubory v gitu:
 
 - shell (`*.sh` nebo shebang bash/sh): shellcheck,
-- Python: ruff check; pylint, má-li projekt `.pylintrc`,
+- Python: konfigurace ruff na společném základu a jen schválené `noqa`
+  (`guard_ruff_config`, `guard_ruff_noqa`; vždy, celý projekt), ruff check
+  s pevnou verzí (`guard_tools`);
+  pylint, má-li projekt `.pylintrc`,
 - limit délky souborů programu (pravidlo `max_lines`, skill `modularita`),
 - `skills/*/SKILL.md`: mdl nad tělem bez YAML hlavičky (`guard_markdown`).
 
@@ -27,9 +30,11 @@ from pathlib import Path
 from guard_config import load_skills
 from guard_git import git_output, run_tool
 from guard_markdown import lint_skills
+from guard_ruff_config import ruff_gaps
 from guard_rules import GuardConfigError
 from guard_session import Guard
 from guard_state import empty_state
+from guard_tools import pinned
 
 LINT_TIMEOUT = 900.0
 SHELLS = ("bash", "sh")
@@ -98,8 +103,16 @@ def lint(root: Path, files: list[str]) -> bool:
     ok = True
     if shells:
         ok = run_linter("shellcheck", ["shellcheck", *shells], root) and ok
+    for gap in ruff_gaps(root):
+        print(f"check: {gap} (skill zakladani-repozitare)", file=sys.stderr)
+        ok = False
     if pythons:
-        ok = run_linter("ruff", ["ruff", "check", "--no-cache", *pythons], root) and ok
+        try:
+            ruff = str(pinned("ruff"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"check: ruff s pevnou verzí nejde připravit: {exc}", file=sys.stderr)
+            return False
+        ok = run_linter("ruff", [ruff, "check", "--no-cache", *pythons], root) and ok
         if (root / ".pylintrc").is_file():
             ok = run_linter("pylint", ["pylint", "--score=n", *pythons], root) and ok
     ok = lint_skills(root, files) and ok

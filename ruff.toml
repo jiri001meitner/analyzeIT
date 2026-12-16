@@ -1,0 +1,4 @@
+# Konfigurace ruff projektu: společný základ pro všechny projekty
+# (skill zakladani-repozitare, oddíl 3). Pravidla se smí jen přidávat
+# v [lint] extend-select; oslabení hlásí scripts/agent_guard/guard_ruff_config.py.
+extend = "scripts/agent_guard/ruff_zaklad.toml"

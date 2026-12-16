@@ -1,0 +1,8 @@
+# Nástroje pro kontrolu strážce (check.sh). Verze jsou pevné, aby se
+# lokální kontrola a CI cílů nerozcházely; při povýšení je změň i v cílech.
+defusedxml==0.7.1
+mypy==2.5.0
+pylint==4.2.0
+PyYAML==6.0.5
+ruff==0.17.7
+types-PyYAML==6.0.12.20261216

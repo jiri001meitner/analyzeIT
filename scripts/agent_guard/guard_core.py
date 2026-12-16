@@ -48,6 +48,16 @@ class GuardBase:
         done = self._file_reads()
         return [raw for raw in skill.requires if required_path(raw, self.root) not in done]
 
+    def _shown(self, raw: str) -> str:
+        """Povinný soubor pro hlášení; leží-li v projektu, i s cestou v projektu.
+
+        Agent, jehož nástroje čtou jen uvnitř projektu (orchestrátor), jinak
+        cestu přes symlink mimo projekt (`~/weby/knowledge` → `knowledge/weby`)
+        nepřečte.
+        """
+        rel = real_rel(Path(required_path(raw, self.root)), self.root)
+        return f"{raw} = {rel}" if rel and rel != raw else raw
+
     def has_read(self, skill: Skill) -> bool:
         """Načetl agent skill i jeho povinné soubory od posledního zhuštění kontextu?"""
         return skill.name in self._reads() and not self.missing_requires(skill)
@@ -61,7 +71,7 @@ class GuardBase:
             if skill.name not in self._reads():
                 lines.append(f"- {skill.rel_path}: {skill.description[:160]}")
             lines += [
-                f"- {raw} (povinný soubor skillu {skill.name})"
+                f"- {self._shown(raw)} (povinný soubor skillu {skill.name})"
                 for raw in self.missing_requires(skill)
             ]
         return Decision(

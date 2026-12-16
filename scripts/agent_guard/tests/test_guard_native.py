@@ -132,6 +132,19 @@ class RequiresTest(GuardCase):
         session.bash("cat ~/kb-home.md >/dev/null")
         self.assert_allowed(session.edit("web/i.html", post=False))
 
+    def test_requires_outside_path_into_project(self) -> None:
+        """Soubor přes symlink mimo projekt hlášení ukáže i cestou v projektu."""
+        self.home_file.unlink()
+        (self.project / "kb" / "doma.md").write_text("x", encoding="utf-8")
+        self.home_file.symlink_to(self.project / "kb" / "doma.md")
+        session = Session(self.project)
+        session.read("skills/req-skill/SKILL.md")
+        session.read("kb/pravidla.md")
+        out = session.edit("web/i.html", post=False)
+        self.assertIn("~/kb-home.md = kb/doma.md", reason(out))
+        session.read("kb/doma.md")
+        self.assert_allowed(session.edit("web/i.html", post=False))
+
     def test_requires_reset_by_compaction(self) -> None:
         """Po zhuštění kontextu je potřeba povinné soubory přečíst znovu."""
         session = Session(self.project)
