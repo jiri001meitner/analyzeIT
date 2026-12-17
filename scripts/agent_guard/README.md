@@ -295,6 +295,12 @@ scripts/agent_guard/rozvoz.py --verify  # kontroly ve všech cílech i bez rozd�
 scripts/agent_guard/rozvoz.py --cele    # navíc celé kontroly cílů (check.sh), jen na pokyn uživatele
 ```
 
+Webovým projektům (`web = true`) navíc doplní do `.orchestrator-sandbox.json`
+cestu `~/weby/knowledge` jen pro čtení (`rozvoz_hooks.orchestrator_sandbox`):
+povinné soubory skillů `web-*` leží mimo projekt a lokální agenti
+orchestrátoru by je v sandboxu jinak nepřečetli. Ostatní obsah souboru
+(vlastní schopnosti projektu) zůstane.
+
 Kromě rozdílů vypíše, co projektu chybí ze základu podle skillu
 `zakladani-repozitare` (`AGENTS.md` a symlinky na něj, `SECURITY.md`,
 `ARCHITECTURE.md`, `knowledge/INDEX.md`, `skills/INDEX.md`, `.gitignore`,
