@@ -30,7 +30,7 @@ metadata:
         - "**/*.html.j2"
         - "**/*.php"
         - "**/*.php.j2"
-        - "**/*.typ"
+        - "**/templates/**/*.typ"
         - "**/*.go"
         - "**/*.rs"
         - "**/*.lua"
@@ -46,8 +46,12 @@ celý. Platí proto ve všech projektech: **soubor programu má nejvýše 200
 ## Co se počítá
 
 - Vlastní kód a šablony podle `metadata.guard.max_lines.paths` (Python,
-  shell, TypeScript/JavaScript, Vue, Astro, CSS, HTML, PHP, Typst, šablony
+  shell, TypeScript/JavaScript, Vue, Astro, CSS, HTML, PHP, šablony
   `*.py.j2`, `*.html.j2` …). Počítá se jako `wc -l`.
+- Typst jen jako program: šablony a jejich moduly v adresáři `templates/`
+  (např. `~/bin/typst_to_pdf/templates/`). Dokumenty v Typstu (smlouvy,
+  dopisy, podání, životopisy), které šablonu jen importují, jsou obsah,
+  ne program, a limit pro ně neplatí.
 - Nepočítají se jen soubory, které nejsou naše a přejímají se, jak jsou:
   `vendor/`, `node_modules/`, `third_party/`, kolekce Ansible Galaxy
   (`collections/`), minifikované soubory a generovaný výstup (`dist/`,
