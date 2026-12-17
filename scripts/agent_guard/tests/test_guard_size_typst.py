@@ -1,4 +1,4 @@
-"""Testy limitu délky podle skutečného skillu `modularita`: Typst jen jako program."""
+"""Testy limitu délky podle skutečného skillu `modularita`: jen program, ne dokumenty."""
 
 from __future__ import annotations
 
@@ -40,6 +40,11 @@ class TypstScopeTest(GuardCase):
         """Smlouva nebo dopis v Typstu limit nemá."""
         self.assertEqual(self.check("pripady/smlouvy/2026_x/smlouva.typ"), 0)
         self.assertEqual(self.check("people/Jiri/2026/dopis.typ"), 0)
+
+    def test_html_does_not_count(self) -> None:
+        """Soubor HTML (stažený dokument) limit nemá, šablona HTML ano."""
+        self.assertEqual(self.check("pripady/smlouvy/2026_x/sazebnik.html"), 0)
+        self.assertEqual(self.check("templates/private/index.html.j2"), 1)
 
     def test_program_still_counts(self) -> None:
         """Ostatní jazyky se počítají dál."""

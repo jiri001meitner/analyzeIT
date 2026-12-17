@@ -26,7 +26,6 @@ metadata:
         - "**/*.css"
         - "**/*.css.j2"
         - "**/*.scss"
-        - "**/*.html"
         - "**/*.html.j2"
         - "**/*.php"
         - "**/*.php.j2"
@@ -46,8 +45,10 @@ celý. Platí proto ve všech projektech: **soubor programu má nejvýše 200
 ## Co se počítá
 
 - Vlastní kód a šablony podle `metadata.guard.max_lines.paths` (Python,
-  shell, TypeScript/JavaScript, Vue, Astro, CSS, HTML, PHP, šablony
+  shell, TypeScript/JavaScript, Vue, Astro, CSS, PHP, šablony
   `*.py.j2`, `*.html.j2` …). Počítá se jako `wc -l`.
+- Soubory `.html` se nepočítají: bývají to stažené nebo vygenerované
+  dokumenty. Šablony HTML (`*.html.j2`) a komponenty se počítají.
 - Typst jen jako program: šablony a jejich moduly v adresáři `templates/`
   (např. `~/bin/typst_to_pdf/templates/`). Dokumenty v Typstu (smlouvy,
   dopisy, podání, životopisy), které šablonu jen importují, jsou obsah,
