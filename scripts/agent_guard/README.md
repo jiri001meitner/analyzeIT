@@ -251,7 +251,7 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 | `guard_ruff_config.py`, `ruff_zaklad.toml` | společný základ pravidel ruff a kontrola, že ho konfigurace projektu (i vnořené) přebírají, neoslabují a nevracejí pravidla, která základ vypíná |
 | `guard_ruff_noqa.py` | každý `noqa` s kódem a se schváleným řádkem v `ruff-vyjimky.txt` |
 | `guard_tools.py` | izolované prostředí s nástroji v pevných verzích (`pinned`) |
-| `vnejsi_web.py` | stahování v linuxadm (`fetch`: jen HTTPS a HTTP na loopback, bez přesměrování z venku na loopback, tajné hlavičky jen na původní adresu); nerozváží se |
+| `vnejsi_web.py` | stahování v linuxadm (`fetch`: jen HTTPS a HTTP na loopback, bez přesměrování z venku na loopback, tajné hlavičky jen na původní adresu); rozváží se jen s nástrojem `akademicke_prace` |
 | `guard_shared.py` | seznam sdílených skillů pro rozvoz i kontroly, poznání kanonického repozitáře |
 | `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `rozvoz_index.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
 
