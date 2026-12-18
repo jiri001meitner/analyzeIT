@@ -25,6 +25,12 @@ CI_FIELDS = "databaseId,workflowName,workflowDatabaseId,status,conclusion"
 # proto konec práce neblokuje; agent to ohlásí uživateli (skill cekani-na-ci).
 BROKEN_WORKFLOW_MIN_RUNS = 5
 BROKEN_WORKFLOW_SAMPLE = 20
+# Vyčerpaný limit GitHub API: další dotazy do jeho obnovení selžou a každé
+# zablokování konce práce by agenta vedlo k dalším. Stav CI se proto odloží
+# (push zůstane v evidenci) a konec práce se neblokuje; uživatel dostane
+# hlášení, že CI je třeba ověřit po obnovení limitu (skill cekani-na-ci).
+RATE_LIMIT_MARKERS = ("rate limit exceeded", "secondary rate limit")
+DEFERRED = "odloženo: "
 
 
 def ci_status(top: Path, push: dict[str, Any], settle_seconds: int) -> str:
@@ -33,11 +39,19 @@ def ci_status(top: Path, push: dict[str, Any], settle_seconds: int) -> str:
     if has_push_workflows(top, sha) is False:
         return ""
     runs, error = fetch_ci_runs(top, sha)
+    if error and rate_limited(error):
+        return f"{DEFERRED}limit GitHub API je vyčerpaný, CI commitu {sha[:7]} ověř po obnovení"
     if error:
         return f"stav CI commitu {sha[:7]} nejde zjistit: {error}"
     if not runs and time.time() - float(push["time"]) < settle_seconds:
         return f"CI commitu {sha[:7]} se ještě nespustilo; počkej a zkontroluj gh run list"
     return describe_runs(sha, runs, lambda run: workflow_broken_elsewhere(top, sha, run))
+
+
+def rate_limited(error: str) -> bool:
+    """Hlásí chyba gh vyčerpaný limit GitHub API?"""
+    text = error.lower()
+    return any(marker in text for marker in RATE_LIMIT_MARKERS)
 
 
 def fetch_ci_runs(top: Path, sha: str) -> tuple[list[dict[str, Any]], str]:

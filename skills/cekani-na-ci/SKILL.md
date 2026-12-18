@@ -44,9 +44,21 @@ sha=$(git rev-parse HEAD)
 # prázdné nebo jen ruční/plánované workflowy = bez CI
 git ls-tree --name-only "$sha" .github/workflows/
 gh run list --commit "$sha"            # běhy se objeví do pár desítek sekund
-gh run watch <id> --exit-status        # každý běh do konce
+gh run watch <id> --exit-status --interval 60   # každý běh do konce
 gh run list --commit "$sha" --json workflowName,conclusion
 ```
+
+- **Šetři limit GitHub API** (5000 dotazů za hodinu, sdílený všemi
+  nástroji a agenty uživatele). `gh run watch` se bez `--interval` ptá
+  každé 3 s; pouštěj ho s `--interval 60` a nikdy ne víc souběžně. Na
+  více běhů (víc PR, víc repozitářů) čekej jedním dotazem za minutu,
+  např. `gh run list --commit "$sha" --json status,conclusion` ve smyčce
+  se `sleep 60`. Vzniklo po vyčerpání limitu šesti souběžnými
+  `gh run watch` (ImageMagick #9126 až #9128): hodinu nešel žádný dotaz.
+- **Vyčerpaný limit** (`API rate limit exceeded`): nezkoušej dotazy znovu,
+  čas obnovení ukáže `gh api rate_limit --jq .resources.core.reset`.
+  Uživateli ohlas, do kdy CI nejde ověřit, a ověř ho po obnovení jedním
+  dotazem.
 
 - Běhy se nemusí objevit hned. Workflow, který se změny netýká (filtr
   `paths`), se nespustí vůbec; repozitář bez běhů po 90 s strážce bere jako
@@ -77,6 +89,8 @@ přihlášené), nebo když se CI do 90 s od pushe nespustilo. Běh ve stavu
 `action_required` (čeká na schválení správcem) ani workflow, který stejně
 selhává i u jiných commitů (`gh run list --workflow <id>`), konec
 neblokuje. Commit bez workflow v `.github/workflows` nehlídá vůbec. Nový
-push téhož repozitáře nahradí sledovaný commit. Po třech zablokováních za sebou
+push téhož repozitáře nahradí sledovaný commit. Při vyčerpaném limitu
+GitHub API konec neblokuje: push nechá v evidenci a uživateli ohlásí, že
+CI je třeba ověřit po obnovení limitu. Po třech zablokováních za sebou
 agenta pustí a uživateli zobrazí, co chybí. Sledují se jen repozitáře
 s remote na GitHubu.

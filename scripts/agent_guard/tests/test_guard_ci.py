@@ -103,6 +103,19 @@ class CiAfterPushTest(CiCase):
         out = self.session.stop()
         self.assertIn("nejde zjistit: not logged in", out["reason"])
 
+    def test_rate_limit_defers_without_blocking(self) -> None:
+        """Vyčerpaný limit API konec neblokuje, push ale zůstane sledovaný."""
+        self.set_runs()
+        limit = "HTTP 403: API rate limit exceeded for user ID 1"
+        set_env(self, FAKE_GH_RC="1", FAKE_GH_STDERR=limit)
+        self.push()
+        out = self.session.stop()
+        self.assertNotIn("decision", out)
+        self.assertIn("limit GitHub API", out["systemMessage"])
+        set_env(self, FAKE_GH_RC="0", FAKE_GH_STDERR="")
+        self.set_runs(("completed", "failure"))
+        self.assertIn("selhalo: wf1 (1: failure)", self.session.stop()["reason"])
+
     def test_unresolved_push_target_gets_feedback(self) -> None:
         """Push do adresáře v proměnné strážce nevystopuje a řekne to agentovi."""
         self.set_runs()

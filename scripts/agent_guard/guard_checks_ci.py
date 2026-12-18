@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from guard_ci_status import ci_status
+from guard_ci_status import DEFERRED, ci_status
 from guard_ci_workflows import has_push_workflows
 from guard_core import GuardBase
 from guard_git import effective_dirs, git_output
@@ -55,33 +55,46 @@ class CiChecks(GuardBase):
             "--exit-status."
         )
 
-    def ci_problems(self, rule: CiRule) -> list[str]:
-        """Pushe, jejichž CI ještě běží nebo selhalo; hotové z evidence odebere."""
+    def ci_problems(self, rule: CiRule) -> tuple[list[str], list[str]]:
+        """Pushe, jejichž CI běží nebo selhalo, a pushe s odloženým ověřením.
+
+        Hotové z evidence odebere, odložené (vyčerpaný limit API) v ní nechá.
+        """
         pushes: dict[str, dict[str, Any]] = self.state.get("pushes", {}).get(self.agent, {})
         if not pushes:
-            return []
+            return [], []
         items = sorted(pushes.items())
         with ThreadPoolExecutor(max_workers=len(items)) as pool:
             results = list(
                 pool.map(lambda item: ci_status(Path(item[0]), item[1], rule.settle_seconds), items)
             )
-        problems = []
+        problems: list[str] = []
+        deferred: list[str] = []
         for (top, _), result in zip(items, results, strict=True):
-            if result:
+            if result.startswith(DEFERRED):
+                deferred.append(f"- {top}: {result.removeprefix(DEFERRED)}")
+            elif result:
                 problems.append(f"- {top}: {result}")
             else:
                 del pushes[top]
-        return problems
+        return problems, deferred
 
-    def ci_missing(self) -> list[str]:
-        """Řádky hlášení pro konec práce, když CI pushnutých commitů neskončilo úspěchem."""
+    def ci_missing(self) -> tuple[list[str], str]:
+        """Řádky hlášení, když CI pushnutých commitů neskončilo úspěchem,
+        a hlášení uživateli o odloženém ověření (vyčerpaný limit API)."""
         rule = self.ci_rule()
-        ci = self.ci_problems(rule) if rule else []
+        ci, deferred = self.ci_problems(rule) if rule else ([], [])
+        note = (
+            "agent-guard: CI nejde teď ověřit, ověř ho po obnovení limitu "
+            "GitHub API (gh api rate_limit):\n" + "\n".join(deferred)
+            if deferred
+            else ""
+        )
         if not ci or rule is None:
-            return []
+            return [], note
         head = (
             "- CI pushnutých commitů ještě neskončilo úspěchem"
             + (f" ({rule.message})" if rule.message else "")
             + ":"
         )
-        return [head] + [f"  {line}" for line in ci]
+        return [head] + [f"  {line}" for line in ci], note

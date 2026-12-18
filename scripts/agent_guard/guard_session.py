@@ -150,10 +150,11 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
 
     def stop(self, stop_hook_active: bool) -> Decision:
         """Konec práce: ověření, délka upravených souborů a CI pushnutých commitů."""
-        missing = self.unverified() + self.oversized() + self.ci_missing()
+        ci, ci_note = self.ci_missing()
+        missing = self.unverified() + self.oversized() + ci
         if not missing:
             self.state["stop_blocks"] = 0
-            return Decision()
+            return Decision(user_message=ci_note)
         text = "\n".join(missing)
         if stop_hook_active and self.state["stop_blocks"] >= STOP_BLOCK_LIMIT:
             self.state["stop_blocks"] = 0
