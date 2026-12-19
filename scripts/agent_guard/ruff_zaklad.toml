@@ -8,7 +8,7 @@
 # vylučovat soubory; hlídá to scripts/agent_guard/guard_ruff_config.py.
 #
 # Pravidla jsou vypsaná výslovně, aby kontrolu neměnila samovolná aktualizace
-# ruff: výchozí sada ruff 0.17.7 (verze z requirements-dev.txt, kterou
+# ruff: výchozí sada ruff 0.17.8 (verze z requirements-dev.txt, kterou
 # používá i check.sh projektů; `ruff check --isolated --show-settings`), celá
 # bezpečnostní sada S (flake8-bandit) kromě S603 (viz `ignore`) a PGH004
 # (zákaz holého noqa).

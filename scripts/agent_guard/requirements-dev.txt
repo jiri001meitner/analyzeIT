@@ -4,5 +4,5 @@ defusedxml==0.7.1
 mypy==2.5.0
 pylint==4.2.0
 PyYAML==6.0.5
-ruff==0.17.7
-types-PyYAML==6.0.12.20261216
+ruff==0.17.8
+types-PyYAML==6.0.12.20261217
