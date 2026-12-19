@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Kontrola, že verze v projektu jsou k dnešku nejvyšší dostupné.
 
-    versions.py              # workflowy a requirements*.txt v pracovním adresáři
+    versions.py              # workflowy, requirements*.txt a image v pracovním adresáři
     versions.py <soubor>...  # jen vybrané soubory
 
 Kontroluje akce GitHub Actions (`uses: vlastník/akce@verze`, nejnovější vydání
-přes `gh api`) a pevné verze Pythonu (`balík==verze` v `requirements*.txt`,
-nejnovější vydání přes `pip index versions`). Vrátí 1, když je něco
+přes `gh api`), pevné verze Pythonu (`balík==verze` v `requirements*.txt`,
+nejnovější vydání přes `pip index versions`) a image kontejnerů v Dockerfilech,
+compose a YAML (`versions_images.py`, tagy z registru). Vrátí 1, když je něco
 zastaralé nebo nejde ověřit. Postup je ve skillu `aktualni-verze`; strážce
 skillů ho vyžaduje po úpravě těchto souborů.
 """
@@ -17,10 +18,14 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import repeat
 from pathlib import Path
 
 from guard_git import run_tool
+from versions_images import check_images
+from versions_registry import Registry
 
 USES = re.compile(
     r"^\s*-?\s*uses:\s*['\"]?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:/[^@\s'\"]*)?@([^\s'\"#]+)",
@@ -29,8 +34,12 @@ USES = re.compile(
 PIN = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)", re.MULTILINE)
 PIP_LATEST = re.compile(r"^\S+ \(([^)]+)\)", re.MULTILINE)
 SHA = re.compile(r"[0-9a-f]{40}")
-SKIP_DIRS = frozenset({".git", ".venv", "venv", "node_modules", "vendor", "__pycache__"})
+SKIP_DIRS = frozenset(
+    {".git", ".venv", "venv", "node_modules", "vendor", "__pycache__", "collections"}
+)
+YAML_SUFFIXES = (".yml", ".yaml", ".yml.j2", ".yaml.j2")
 NETWORK_TIMEOUT = 30
+WORKERS = 8
 
 
 def version_key(text: str) -> tuple[int, ...]:
@@ -50,6 +59,7 @@ class Sources:
 
     cwd: Path
     cache: dict[str, str | None] = field(default_factory=dict)
+    registry: Registry = field(default_factory=Registry)
 
     def ask(self, key: str, argv: list[str], parse: Callable[[str], str | None]) -> str | None:
         """Spustí dotaz a vrátí nejnovější verzi, nebo None, když ji nejde zjistit."""
@@ -84,17 +94,27 @@ class Sources:
         return self.ask(f"pypi:{name.lower()}", argv, parse)
 
 
+def is_image_file(path: Path) -> bool:
+    """Soubor, ve kterém se hledají image: Dockerfile, compose a YAML (i šablony)."""
+    return path.name.startswith("Dockerfile") or path.name.endswith(YAML_SUFFIXES)
+
+
 def default_files(root: Path) -> list[Path]:
-    """Workflowy a requirements*.txt projektu (bez virtuálních prostředí a závislostí)."""
+    """Workflowy, requirements*.txt a soubory s image (bez prostředí a závislostí)."""
     found = sorted((root / ".github" / "workflows").glob("*.y*ml"))
-    for path in sorted(root.rglob("requirements*.txt")):
-        if not SKIP_DIRS & set(path.relative_to(root).parts):
+    for path in sorted(root.rglob("*")):
+        parts = set(path.relative_to(root).parts)
+        if SKIP_DIRS & parts or ".github" in parts or not path.is_file():
+            continue
+        if is_image_file(path) or (path.name.startswith("requirements") and path.suffix == ".txt"):
             found.append(path)
     return found
 
 
 def check_file(path: Path, sources: Sources) -> list[str]:
     """Problémy s verzemi v jednom souboru."""
+    if is_image_file(path) and ".github" not in path.parts:
+        return check_images(path, sources.registry)
     text = path.read_text(encoding="utf-8")
     if path.name.startswith("requirements"):
         found = [(name, used, sources.pypi(name)) for name, used in PIN.findall(text)]
@@ -119,7 +139,9 @@ def main(argv: list[str]) -> int:
     root = Path.cwd()
     files = [Path(a) for a in argv] or default_files(root)
     sources = Sources(root)
-    problems = [p for path in files for p in check_file(path, sources)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        results = pool.map(check_file, files, repeat(sources))
+        problems = [problem for found in results for problem in found]
     for problem in problems:
         print(problem)
     if problems:

@@ -28,7 +28,8 @@ Znalosti modelu jsou staré. Verzi ověř v okamžiku zápisu:
 - **akce GitHub Actions:**
   `gh api repos/<vlastník>/<akce>/releases/latest -q .tag_name`
 - **balík Pythonu:** `python3 -m pip index versions <balík>` (první řádek)
-- **image:** registr (Docker Hub, GHCR), poznámky k vydání projektu
+- **image:** `versions.py` (oddíl 3); postup povýšení a záloha databáze jsou
+  ve skillu `povyseni-image-docker`
 - **kolekce Ansible:** `ansible-galaxy collection list`, Galaxy; povýšení
   `ansible-galaxy collection install <kolekce> --upgrade` (AGENTS.md, kap. 3)
 - **npm:** `npm view <balík> version`
@@ -46,8 +47,8 @@ a `deploy-pages`). Dotčené použití uprav ve stejném commitu.
 ## 3. Ověření
 
 ```bash
-scripts/agent_guard/versions.py                 # workflowy a requirements*.txt projektu
-scripts/agent_guard/versions.py <soubor>...     # jen vybrané soubory
+scripts/agent_guard/versions.py               # workflowy, requirements*.txt, image
+scripts/agent_guard/versions.py <soubor>...   # jen vybrané soubory
 ```
 
 Kód 0 = vše v nejnovější verzi. Zastaralé povyš, nezjistitelné (síť, `gh`
@@ -62,5 +63,8 @@ Pak testy a CI projektu (skill `cekani-na-ci`). Varování v anotacích běhu
 
 - Repozitář s workflowy má `.github/dependabot.yml` (`github-actions`
   týdně, u Pythonu i `pip`). PR od Dependabotu se slučuje po zeleném CI.
-- Skript kontroluje jen akce a `==` v `requirements*.txt`. Image, kolekce
-  a npm zatím ověřuj podle tabulky ručně.
+- Skript kontroluje akce, `==` v `requirements*.txt` a tagy image
+  (`FROM`, `image:` v compose, proměnné `*_image`). Kolekce a npm zatím
+  ověřuj podle seznamu v oddílu 1 ručně.
+- Z jakých image kontejnery na serverech skutečně běží, ukáže
+  `~/linuxadm/scripts/image_stav.py`.

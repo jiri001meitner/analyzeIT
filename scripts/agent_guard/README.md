@@ -268,8 +268,9 @@ argumentů, bez shellu, program z `PATH`. Výjimku z linteru strážce nemá;
 | `tests/test_repo_triggers.py` | spouštěče konkrétních skillů repozitáře | ne (volitelný) |
 | `tests/test_guard_ruff_config.py` | kontrola konfigurace ruff proti základu | ano |
 | `tests/test_guard_ruff_noqa.py` | `noqa` jen s kódem a schváleným řádkem registru | ano |
-| `tests/test_vnejsi_web.py` | stahování jen HTTPS a z loopbacku, odmítnutí přesměrování na loopback, tajné hlavičky jen na původní adresu | ne (jen linuxadm) |
+| `tests/test_vnejsi_web.py` | stahování jen HTTPS a z loopbacku, odmítnutí přesměrování na loopback, tajné hlavičky jen na původní adresu | ano |
 | `tests/test_versions.py` | kontrola verzí (`versions.py`) s podvrženými zdroji | ano |
+| `tests/test_versions_images.py` | tagy image: výběr nejnovějšího, hledání v souborech, digest z registru | ano |
 | `tests/test_rozvoz.py` | rozvoz do cílů | ne (jen linuxadm) |
 | `tests/test_projekty.py` | evidence projektů (`projekty.py`, `projekty.toml`) | ne (jen linuxadm) |
 | `tests/guard_module.py`, `tests/guard_fixtures.py`, `tests/guard_case.py`, `tests/guard_drivers*.py` | načtení modulů, přípravky, session a ovladače agentů pro testy | ano |
