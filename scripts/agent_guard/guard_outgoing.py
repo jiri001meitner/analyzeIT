@@ -9,8 +9,37 @@ import re
 from pathlib import Path
 
 from guard_git import effective_dirs, file_text, git_output, to_abs
+from guard_git_words import runs_git
+from guard_heredoc import without_data_heredocs
 
-GIT_OUTGOING = re.compile(r"\bgit\b[^;&|\n]*?\s(commit|push)\b")
+# Odchozí akce gitu pro kontrolu cizích repozitářů: slovo kdekoli za `git`
+# v témže úseku příkazu, nebo podpříkaz gitu podle rozboru slov. Volné
+# záměrně, falešný poplach (`git stash push`) je tu lepší než propuštění.
+_SEGMENT = re.compile(r"[^;&|\n]+")
+_GIT = re.compile(r"\bgit\b")
+_COMMIT_OR_PUSH = re.compile(r"\s(?:commit|push)\b")
+_PUSH = re.compile(r"\spush\b")
+
+
+def _word_after_git(command: str, word: re.Pattern[str]) -> bool:
+    """Je v některém úseku příkazu za `git` slovo `word`? Lineárně, ne `git.*?push`."""
+    for segment in _SEGMENT.finditer(command):
+        git = _GIT.search(segment.group())
+        if git and word.search(segment.group(), git.end()):
+            return True
+    return False
+
+
+def git_outgoing(command: str) -> bool:
+    """Může příkaz commitnout nebo pushnout (volně, pro cizí repozitáře)?"""
+    return _word_after_git(command, _COMMIT_OR_PUSH) or runs_git(command, "commit", "push")
+
+
+def git_push_loose(command: str) -> bool:
+    """Může příkaz pushnout (volně, pro cizí repozitáře)?"""
+    return _word_after_git(command, _PUSH) or runs_git(command, "push")
+
+
 GH_OUTGOING = re.compile(
     r"\bgh\s+(?:(?:pr|issue)\s+(?:create|comment|edit|review|close|reopen|merge)"
     r"|repo\s+fork|release\s+create)\b"
@@ -27,7 +56,11 @@ BODY_FILES = re.compile(
 )
 NEW_MESSAGE = re.compile(r"\bcommit\b[^;&|\n]*?\s(?:-[a-zA-Z]*[mF]|--message|--file)(?=[=\s'\"]|$)")
 GITHUB_OWNER = re.compile(r"github\.com[:/]+([^/]+)/")
-GIT_PUSH = re.compile(r"\bgit\b[^;&|\n]*?\spush\b")
+
+
+def runs_push(command: str) -> bool:
+    """Spouští příkaz `git push`? Text heredoců, které shell nespustí, se nepočítá."""
+    return runs_git(without_data_heredocs(command), "push")
 
 
 def remote_owners(directory: Path) -> set[str]:
@@ -69,13 +102,13 @@ def api_writes(command: str) -> str:
 
 def publishes(command: str) -> bool:
     """Zveřejní příkaz něco mimo stanici (push, PR, komentář, zápis přes API)?"""
-    return bool(GIT_PUSH.search(command) or GH_OUTGOING.search(command) or api_writes(command))
+    return bool(git_push_loose(command) or GH_OUTGOING.search(command) or api_writes(command))
 
 
 def outgoing_targets(command: str, cwd: Path, own: frozenset[str]) -> list[str]:
     """Cizí cíle, kam příkaz zapisuje (commit, push, PR, komentáře)."""
     owners: set[str] = set()
-    git_out = bool(GIT_OUTGOING.search(command))
+    git_out = bool(git_outgoing(command))
     gh_out = bool(GH_OUTGOING.search(command))
     api = api_writes(command)
     api_write = bool(api)
@@ -104,7 +137,7 @@ def outgoing_texts(command: str, cwd: Path) -> tuple[list[str], list[str]]:
             texts.append(file_text(path))
         elif arg != "-":
             unresolved.append(arg)
-    if GIT_OUTGOING.search(command):
+    if git_outgoing(command):
         for directory in effective_dirs(command, cwd):
             texts += pending_commit_messages(directory, amend_mode(command))
     return texts, unresolved

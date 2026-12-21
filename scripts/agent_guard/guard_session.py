@@ -13,6 +13,8 @@ from guard_checks_foreign import ForeignChecks
 from guard_checks_size import SizeChecks
 from guard_checks_verify import VerifyChecks
 from guard_git import changed_files, rel_to_root, snapshot
+from guard_heredoc import without_data_heredocs
+from guard_outgoing import runs_push
 from guard_paths import required_path, skill_md_name
 from guard_rules import Skill
 from guard_state import next_seq
@@ -42,6 +44,8 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
     def pre_bash(self, command: str, cwd: Path, tool_use_id: str) -> Decision:
         """Příkaz v shellu: spouštěče příkazů a akce do cizích repozitářů."""
         self.state["snapshots"][tool_use_id] = snapshot(self.root)
+        # Spouštěče se hledají v celém příkazu včetně heredoců: chyba v rozboru
+        # shellu by tu znamenala obejití skillu, falešný poplach jen zdržení.
         matched = [s for s in self.skills if any(p.search(command) for p in s.commands)]
         decision = self._require(matched, f"příkaz `{command[:120]}`")
         if decision.action != "allow":
@@ -92,7 +96,12 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
     def post_bash(self, command: str, tool_use_id: str, cwd: Path | None = None) -> Decision:
         """Úspěšně doběhlý příkaz: čtení skillu, ověření, push, změněné soubory."""
         seq = next_seq(self.state)
-        self.state["stop_blocks"] = 0
+        # Počítadlo zablokování konce nuluje jen příkaz, který něco změnil
+        # (push, soubory v _changed_by_command). Čtení a dotazy na stav (gh run
+        # list) ho nechají, jinak by agent, který jen ověřuje, že selhání
+        # opravit nejde, strop nikdy nedosáhl.
+        if runs_push(command):
+            self.state["stop_blocks"] = 0
         self._note_command(command, seq)
         push_note = self.record_push(command, cwd or self.root)
         decision = self._changed_by_command(tool_use_id, seq)
@@ -102,7 +111,12 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
         return decision
 
     def _note_command(self, command: str, seq: int) -> None:
-        """Zaznamená načtení skillů a povinných souborů a proběhlá ověření."""
+        """Zaznamená načtení skillů a povinných souborů a proběhlá ověření.
+
+        Text heredoců, které shell nespustí, se nepočítá: zapsaný příkaz
+        ověření ani zmínka o SKILL.md v obsahu souboru nic neověří ani nenačte.
+        """
+        command = without_data_heredocs(command)
         if READ_VERBS.search(command):
             for name in SKILL_PATH.findall(command):
                 if any(s.name == name for s in self.skills):
@@ -121,6 +135,8 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
             return Decision()
         after = snapshot(self.root)
         changed, note = self.own_changes(changed_files(before, after), after, since)
+        if changed:
+            self.state["stop_blocks"] = 0
         need: list[Skill] = []
         paths = [self.root / rel for rel in changed]
         for path in paths:

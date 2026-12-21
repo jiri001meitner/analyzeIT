@@ -25,9 +25,12 @@ metadata:
 
 FAKE_GH = """#!/bin/sh
 # Podvržené gh: vypíše běhy CI ze souboru a skončí zadaným kódem; na dotaz
-# --workflow vypíše historii běhů workflowu (prázdnou, není-li zadaná).
+# --workflow vypíše historii běhů workflowu (prázdnou, není-li zadaná), na
+# repo view práva k repozitáři a na run view úlohy běhu.
 case " $* " in
   *" --workflow "*) cat "$FAKE_GH_HISTORY" 2>/dev/null || echo "[]"; exit 0 ;;
+  *" repo view "*) echo "$FAKE_GH_PERMISSION"; exit 0 ;;
+  *" run view "*) cat "$FAKE_GH_JOBS" 2>/dev/null || echo '{"jobs": []}'; exit 0 ;;
 esac
 cat "$FAKE_GH_RUNS"
 echo "$FAKE_GH_STDERR" >&2
@@ -52,6 +55,8 @@ class CiCase(GuardCase):
             PATH=f"{bin_dir}:{os.environ['PATH']}",
             FAKE_GH_RUNS=str(self.runs_file),
             FAKE_GH_HISTORY=str(self.tmp / "history.json"),
+            FAKE_GH_JOBS=str(self.tmp / "jobs.json"),
+            FAKE_GH_PERMISSION="WRITE",
             FAKE_GH_RC="0",
             FAKE_GH_STDERR="",
         )

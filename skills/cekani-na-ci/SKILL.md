@@ -3,7 +3,7 @@ name: cekani-na-ci
 description: "Push do repozitáře a čekání na výsledek CI (GitHub Actions). Použij vždy před `git push` a po něm, i u pushe do jiného projektu (rozvoz strážce, kopie skillů). Strážce nepustí konec práce, dokud CI pushnutého commitu neskončí úspěchem; hlásí „CI pushnutých commitů ještě neskončilo úspěchem“, „CI commitu … běží“, „CI commitu … selhalo“ nebo „Strážce nepozná, do kterého repozitáře push šel“."
 metadata:
   guard:
-    commands: ['\bgit\b[^;&|\n]*?\spush\b']
+    commands: ['\bgit\b(?:(?!\bgit\b)[^;&|\n])*?\spush\b']
     ci_after_push:
       settle_seconds: 90
       message: "sleduj běhy do konce (skill cekani-na-ci)"
@@ -75,6 +75,13 @@ gh run list --commit "$sha" --json workflowName,conclusion
   5 dokončených běhů jiných commitů, např. upstream „Auto approve Dependabot
   PRs“ se `startup_failure` u každého PR) není selhání tvého commitu: oprava
   ani push nic nezmění. Strážce ho neblokuje; uživateli ho ohlas jako fakt.
+- **Selhání v přípravě runneru** cizího repozitáře (krok instalace,
+  setup, checkout; např. apt `403 Forbidden` z `packages.microsoft.com`
+  u CodeQL v ImageMagick #9128) není selhání tvého commitu. Máš-li
+  k repozitáři právo zápisu, spusť běh znovu (`gh run rerun <id> --failed`).
+  Bez něj (`gh run rerun` hlásí „cannot be rerun“) ho spustí jen správce:
+  prázdný commit kvůli novému běhu nepushuj, uživateli to ohlas. Strážce
+  ho v tom případě neblokuje.
 - **Selhání** oprav, commitni a pushni znovu, pak sleduj nový commit.
   Logy čti filtrem (`skills/cteni-logu-bez-tajemstvi`).
 - Uživateli hlas výsledek CI (který workflow, `success`/`failure`), ne jen
@@ -86,11 +93,18 @@ Po úspěšném `git push` si zapíše repozitář a pushnutý commit (`HEAD`).
 Při konci práce se zeptá `gh run list --commit <sha>`. Konec zablokuje,
 když běh ještě běží, selhal, stav nejde zjistit (např. `gh` není
 přihlášené), nebo když se CI do 90 s od pushe nespustilo. Běh ve stavu
-`action_required` (čeká na schválení správcem) ani workflow, který stejně
-selhává i u jiných commitů (`gh run list --workflow <id>`), konec
+`action_required` (čeká na schválení správcem), workflow, který stejně
+selhává i u jiných commitů (`gh run list --workflow <id>`), ani běh selhaný
+jen v přípravě runneru bez práva zápisu k repozitáři konec
 neblokuje. Commit bez workflow v `.github/workflows` nehlídá vůbec. Nový
 push téhož repozitáře nahradí sledovaný commit. Při vyčerpaném limitu
 GitHub API konec neblokuje: push nechá v evidenci a uživateli ohlásí, že
 CI je třeba ověřit po obnovení limitu. Po třech zablokováních za sebou
-agenta pustí a uživateli zobrazí, co chybí. Sledují se jen repozitáře
-s remote na GitHubu.
+agenta pustí a uživateli zobrazí, co chybí. Počítadlo vynuluje jen
+úprava souboru nebo push; dotazy na stav (`gh run list`) mezi pokusy ne.
+Sledují se jen repozitáře s remote na GitHubu.
+
+Push strážce pozná jako podpříkaz gitu. U příkazu s víc než 32 voláními
+gitu (např. skript v heredocu pro `bash`) push předpokládá a zapíše
+`HEAD`; když se nic nepushnulo, CI se do 90 s nespustí a strážce repozitář
+vezme jako bez CI.

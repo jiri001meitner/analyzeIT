@@ -79,7 +79,7 @@ metadata:
         message: "postup revize"
     isolate:                     # náročný příkaz jen přes obal s limity
       commands: ['(?:^|[;&|(]\s*)magick\b']   # regexy na příkaz
-      wrapper: 'skills/izolovane-testy/scripts/izolovane\.sh'   # musí být v příkazu
+      wrapper: 'skills/izolovane-testy/scripts/izolovane\.sh'   # musí příkaz spouštět
       message: "proč a jak"
 ```
 
@@ -97,9 +97,27 @@ souborů. Slouží pro pravidla, která popisují měnící se stav světa (nap�
 podporu funkcí v prohlížečích, skill `revize-standardu-webu`).
 Neexistující soubor je chyba konfigurace.
 
-`isolate` zamítne příkaz, který odpovídá `commands` a neobsahuje `wrapper`,
+`isolate` zamítne příkaz, který odpovídá `commands` a nespouští ho `wrapper`,
 i když agent skill načetl. Slouží k vynucení limitů u příkazů, které mohou
-vyčerpat paměť nebo disk (skill `izolovane-testy`).
+vyčerpat paměť nebo disk (skill `izolovane-testy`). Obal se počítá jen na
+začátku příkazu, ne v `echo`, komentáři, přiřazení ani v textu datového
+heredocu. Začátek příkazu (`guard_command_position.py`) je týž pro obal
+i pro náročný příkaz: za oddělovačem, `then`/`do`/`else`, `-exec`
+a prefixy `sudo`, `env`, `nice`, `timeout`, `time`, `ionice`, `xargs`,
+`parallel`, `systemd-run`, `bash` a dalšími i s jejich přepínači
+(`sudo -u x`, `nice -n 19`, `xargs -I{}`), za přiřazeními proměnných
+a cestou (`"$ROOT"/`, `$(pwd)/`). Vzor ve skillu `izolovane-testy`
+začíná právě tímto výrazem (hlídá `tests/test_repo_isolate.py`). Neověřuje se, že náročný příkaz běží právě pod
+obalem: `izolovane.sh -- true; magick …` projde.
+
+`commands` se hledají i v textu heredoců, takže zamítnutí platí i pro
+soubor zapisovaný heredocem nebo zprávu commitu, kde řádek začíná slovem
+jako `convert` nebo `compare` (i odsazený, za `(`, `|`, `{`). Takový text
+zapiš nástrojem pro zápis souborů a commit předej přes
+`git commit -F <soubor>`. Vzor pozná i `sh -c '…'`, zpětné apostrofy, jméno
+v uvozovkách a názvy binárek distribucí (`magick-im7.q16`); `command -v magick`
+nic nespouští a projde. Vzor nepozná volání přes proměnnou (`M=magick; $M`), interpret (`subprocess.run`) ani
+rozložené jméno (`ma"gick"`).
 
 Úprava souboru v `skills/<nazev>/` (skripty skillu), i přes symlink, vyžaduje
 načtení `skills/<nazev>/SKILL.md` automaticky. Přečtení jiného souboru ze
@@ -114,6 +132,12 @@ Commit, který nemá v `.github/workflows` workflow spouštěný pushem, CI
 spustit nemůže, takže na něj nečeká. Za spouštěný pushem se nepočítá workflow
 jen se spouštěči `workflow_dispatch`, `workflow_call`, `schedule`
 a `repository_dispatch` (`guard_ci_workflows.py`). Hotové commity z evidence vyřadí, nový push téhož repozitáře nahradí starý.
+Neblokuje běh, který selhal jen v přípravě runneru (první selhaný krok každé
+selhané úlohy je instalace, setup, checkout, stažení nebo cache), když uživatel
+nemá k repozitáři právo zápisu (`gh repo view --json viewerPermission`)
+a běh tedy nemůže spustit znovu (`guard_ci_infra.py`). Commit vyřadí
+z evidence a uživateli to ohlásí. S právem zápisu blokuje dál: agent má běh
+spustit znovu (`gh run rerun --failed`).
 Push s cestou v proměnné nebo ve skriptu nevystopuje a hned to agentovi
 ohlásí.
 
@@ -133,12 +157,51 @@ ohlásí.
 | úspěšný `git push` (je-li skill s `ci_after_push`) | repozitář a pushnutý commit; při konci práce se ověří jeho CI |
 | zhuštění kontextu | načtené skilly se vynulují |
 
+Spouštěče příkazů (`commands`) a náročné příkazy pravidla `isolate` se
+hledají v celém příkazu, i v textu heredoců. Rozbor shellu nepozná všechno
+(víceřádkové `( … ) | bash`, pokračování `\`, alias gitu s `!sh`,
+předefinovaná funkce `cat`, skript zapsaný a spuštěný v jednom příkazu),
+a chyba by tu znamenala obejití skillu; falešný poplach jen zdrží.
+
+Ověření (`verify.commands`), čtení `SKILL.md` příkazem, obal `isolate`
+a evidence pushe se hledají v příkazu bez těla heredoců, které jsou podle
+rozboru jen data (`guard_heredoc.py`): heredoc pro `cat`, `tee`, `git`
+a `gh`, text `$(cat <<EOF …)` jako argument `git` nebo `gh`, bez roury,
+`<(`/`>(` a zpětných apostrofů na řádku. `<<` v uvozovkách, komentáři
+a `$((…))` není heredoc; oddělovač je celé slovo. Zapsaný příkaz ověření tak
+nic neověří.
+
+Evidence pushe kvůli CI bere `push` jen jako podpříkaz gitu
+(`guard_git_words.py`): `git -C "$(…)" push`, `git $OPTS push`,
+`git 2>&1 push`, `` `git push` ``, `` git -C `pwd` push ``,
+`bash -c 'git push'`, `\git push`, ne `git stash push`. Push ze skriptu, který příkaz zapíše heredocem a pak
+spustí, se záměrně neeviduje: text heredocu jako `git push` v poznámce by
+jinak spouštěl čekání na CI, které nepřijde (a toto omezení zná i skill
+`cekani-na-ci`, oddíl 2). Rozbor jde po slovech bez zpětného vracení
+a rekurze; nad 32 voláními gitu v jednom příkazu nebo nad 24 slovy před
+podpříkazem se push předpokládá (bezpečný směr: nanejvýš zbytečné čekání
+na CI).
+Kontrola akcí do cizích repozitářů a spouštěč skillu `cekani-na-ci`
+zůstávají záměrně volné.
+
+Vzory spouštěčů se pouštějí na každý příkaz, proto nesmí být kvadratické:
+místo `git[^;]*?push` temperovaný token `git(?:(?!git)[^;])*?push`, místo
+`\S*/` segmenty cesty `(?:[^\s/;&|(]*/)*`; slova a segmenty nesmí
+obsahovat znaky, kterými začíná další příkaz. Hlídá to
+`tests/test_guard_regex_speed.py` nad všemi skilly repozitáře, rozborem
+heredoců a gitu i obalem `isolate`. Rozvoz kopíruje i tento test, takže
+selže i na pomalém spouštěči vlastního skillu cílového projektu.
+
 Stav je pro každou session a každého subagenta zvlášť
 v `${XDG_STATE_HOME:-~/.local/state}/agent-guard/` a po 14 dnech se maže.
 
 Zablokování konce práce má strop: po třech po sobě jdoucích pokusech
 strážce agenta pustí a uživateli zobrazí, které ověření chybí. Bez stropu by
 se agent zacyklil, kdyby ověření nešlo provést (např. nedostupný host).
+Počítadlo vynuluje jen úprava souboru, příkaz, který změnil soubory projektu,
+nebo `git push`. Příkaz, který jen čte nebo se ptá na stav (`gh run list`),
+ho nechá; jinak by agent, který mezi pokusy ověřuje, že selhání opravit nejde,
+strop nikdy nedosáhl.
 
 ## Napojení na agenty
 
@@ -241,11 +304,11 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 | `guard_rules.py`, `guard_frontmatter.py`, `guard_config.py` | datové typy pravidel, frontmatter, načtení `metadata.guard` |
 | `guard_paths.py`, `guard_state.py` | cesty a globy, stav sessions |
 | `guard_core.py`, `guard_session.py` | základ jádra (načtené skilly) a události session |
-| `guard_checks_*.py` | kontroly: cizí repozitáře a `isolate`, CI, `verify`, `max_lines`, přiřazení změn (`activity`) |
+| `guard_checks_*.py`, `guard_command_position.py` | kontroly: cizí repozitáře a `isolate` (začátek příkazu), CI, `verify`, `max_lines`, přiřazení změn (`activity`) |
 | `guard_activity.py` | sdílený deník aktivity sessions (přiřazení změn autorovi) |
 | `guard_events.py` | normalizované události → volání jádra |
 | `guard_agent_types.py`, `guard_agent_*.py`, `guard_agents.py` | typy událostí, adaptéry agentů, jejich seznam |
-| `guard_git.py`, `guard_ci_status.py`, `guard_outgoing.py` | git a spouštění programů, stav CI, odchozí akce |
+| `guard_git.py`, `guard_git_words.py`, `guard_ci_status.py`, `guard_outgoing.py` | git a spouštění programů, stav CI, odchozí akce |
 | `guard_max_lines.py` | kontrola délky souborů z příkazové řádky (pre-commit) |
 | `guard_project_check.py`, `guard_markdown.py` | společný základ `scripts/check.sh` projektů: lintery změněných souborů, limit délky a mdl nad `skills/*/SKILL.md` bez YAML hlavičky (styl z `.mdlrc`, jinak `.mdl_style.rb`; kopie sdílených skillů jen v linuxadm) |
 | `guard_ruff_config.py`, `ruff_zaklad.toml` | společný základ pravidel ruff a kontrola, že ho konfigurace projektu (i vnořené) přebírají, neoslabují a nevracejí pravidla, která základ vypíná |
@@ -253,7 +316,7 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 | `guard_tools.py` | izolované prostředí s nástroji v pevných verzích (`pinned`) |
 | `vnejsi_web.py` | stahování v linuxadm (`fetch`: jen HTTPS a HTTP na loopback, bez přesměrování z venku na loopback, tajné hlavičky jen na původní adresu); rozváží se jen s nástrojem `akademicke_prace` |
 | `guard_shared.py` | seznam sdílených skillů pro rozvoz i kontroly, poznání kanonického repozitáře |
-| `rozvoz.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `rozvoz_index.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
+| `rozvoz.py`, `rozvoz_source.py`, `rozvoz_sync.py`, `rozvoz_hooks.py`, `rozvoz_index.py`, `projekty.py` | rozvoz do cílů a evidence projektů (jen linuxadm) |
 
 Programy (git, gh) strážce spouští `run_tool` v `guard_git.py`: seznam
 argumentů, bez shellu, program z `PATH`. Výjimku z linteru strážce nemá;
@@ -286,7 +349,12 @@ skilly `web-uprava`, `web-zalozeni` a `web-overeni` v `linuxadm/skills/`.
 Do ostatních projektů je kopíruje `rozvoz.py`. Cíle bere z evidence
 projektů `projekty.toml` v kořeni linuxadm (jediný seznam všech projektů,
 modul `projekty.py`); nový projekt se do ní zapíše hned při založení (skill
-`zakladani-repozitare`):
+`zakladani-repozitare`).
+
+Rozváží se jen commitnutý a pushnutý stav (`rozvoz_source.py`): když
+`HEAD` není v upstreamu, rozvoz odmítne běžet; necommitnuté změny ve
+`scripts/` a `skills/` (třeba rozpracovaná práce jiného agenta) se
+nerozvezou, zdrojem je export commitu `HEAD`.
 
 ```bash
 scripts/agent_guard/rozvoz.py --check   # jen rozdíly, kód 1 při rozdílu

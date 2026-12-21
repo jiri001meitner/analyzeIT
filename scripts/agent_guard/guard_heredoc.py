@@ -4,62 +4,66 @@ from __future__ import annotations
 
 import re
 
-HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
-SEGMENT_START = re.compile(r".*(?:[;&|(]|\$\()")
+from guard_heredoc_scan import EARLIER_LINE, NO_SUBST, Heredoc, LineScan, scan_line
+
+# Znaky, za kterými začíná nový příkaz (`$(` končí na `(`).
+SEGMENT_STARTS = ";&|("
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=\S*")
 
-# Příkazy, které text heredocu spustí jako shellový skript.
-RUNS_SCRIPT = frozenset(
-    {
-        "bash",
-        "sh",
-        "zsh",
-        "dash",
-        "ksh",
-        "ssh",
-        "sudo",
-        "env",
-        "eval",
-        "exec",
-        "nice",
-        "timeout",
-        "xargs",
-        "docker",
-        "podman",
-        "script",
-    }
-)
+# Příkazy, které text heredocu jen čtou jako data. Ostatní (shelly,
+# interprety, `xargs`, `ssh`, `sudo` …) ho mohou spustit, proto se jejich
+# heredoc ponechá: neznámý příkaz se bere jako spouštějící.
+DATA_OWNERS = frozenset({"cat", "tee", "git", "gh"})
+# Příkazy, jejichž argument z `$(cat <<EOF …)` je jen text (zpráva commitu,
+# tělo PR). Pro `sh -c "$(cat <<EOF)"` se text spustí.
+TEXT_ARGUMENT_OWNERS = frozenset({"git", "gh"})
 
 
 def owner(before: str) -> str:
     """První slovo příkazu, kterému heredoc patří (bez cesty a přiřazení proměnných)."""
-    segment = SEGMENT_START.sub("", before, count=1)
+    # `rfind` místo regulárního výrazu `.*[;&|(]`, který byl kvadratický.
+    segment = before[max(before.rfind(c) for c in SEGMENT_STARTS) + 1 :]
     for word in segment.split():
         if not ASSIGNMENT.fullmatch(word):
             return word.rsplit("/", 1)[-1]
     return ""
 
 
+def is_data(line: str, heredoc: Heredoc, scan: LineScan) -> bool:
+    """Čte příkaz heredocu jeho text jen jako data?"""
+    if scan.executing or owner(line[: heredoc.start]) not in DATA_OWNERS:
+        return False
+    if heredoc.subst == NO_SUBST:
+        return True
+    if heredoc.subst == EARLIER_LINE:
+        return False
+    return owner(line[: heredoc.subst]) in TEXT_ARGUMENT_OWNERS
+
+
 def without_data_heredocs(command: str) -> str:
     """Příkaz bez těla heredoců, jejichž příkaz text jen čte jako data.
 
-    Tělo heredocu pro `bash`, `ssh` a podobné se ponechá, protože se spustí.
+    Tělo heredocu se ponechá, kdykoli by se mohlo spustit (shell, interpret,
+    roura, substituce procesu, neznámý příkaz).
     """
     lines = command.split("\n")
     kept: list[str] = []
+    stack: list[tuple[str, int]] = []
     index = 0
     while index < len(lines):
         line = lines[index]
         kept.append(line)
         index += 1
-        for match in HEREDOC.finditer(line):
-            strip_tabs, delimiter = match.group(1) == "-", match.group(3)
-            runs = owner(line[: match.start()]) in RUNS_SCRIPT
+        scan = scan_line(line, stack)
+        stack = scan.stack
+        for heredoc in scan.heredocs:
+            data = is_data(line, heredoc, scan)
             while index < len(lines):
                 body = lines[index]
                 index += 1
-                end = (body.lstrip("\t") if strip_tabs else body) == delimiter
-                if end or runs:
+                text = body.lstrip("\t") if heredoc.strip_tabs else body
+                end = text == heredoc.delimiter
+                if end or not data:
                     kept.append(body)
                 if end:
                     break

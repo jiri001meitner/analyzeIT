@@ -141,3 +141,13 @@ class CiAfterPushTest(CiCase):
         _, post = session.bash("git push origin main")
         self.assertEqual(post, {})
         self.assertFalse(session.stop())
+
+    def test_push_in_heredoc_text_is_not_tracked(self) -> None:
+        """Text `git push` v heredocu, který shell nespustí, není push."""
+        self.set_runs(("in_progress", ""))
+        command = "cat > poznamka.md <<'EOF'\nPak udělej git push origin main.\nEOF"
+        _, post = self.session.bash(command)
+        self.assertEqual(post, {})
+        self.assertFalse(self.session.stop())
+        _, post = self.session.bash("bash <<'EOF'\ngit push origin main\nEOF")
+        self.assertEqual(self.session.stop().get("decision"), "block")
