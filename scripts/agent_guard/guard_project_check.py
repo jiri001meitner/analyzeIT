@@ -10,7 +10,7 @@ s `--all` všechny soubory v gitu:
   s pevnou verzí (`guard_tools`);
   pylint, má-li projekt `.pylintrc`,
 - limit délky souborů programu (pravidlo `max_lines`, skill `modularita`),
-- `skills/*/SKILL.md`: mdl nad tělem bez YAML hlavičky (`guard_markdown`).
+- Markdown (`*.md`): mdl nad tělem bez YAML hlavičky (`guard_markdown`).
 
 Strážce v `scripts/agent_guard/` má vlastní kontrolu a přeskakuje se, stejně
 jako převzaté cizí soubory (`exclude` pravidla `max_lines` ze skillu `modularita`). Projektové
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from guard_config import load_skills
 from guard_git import git_output, run_tool
-from guard_markdown import lint_skills
+from guard_markdown import lint_markdown
 from guard_ruff_config import ruff_gaps
 from guard_rules import GuardConfigError
 from guard_session import Guard
@@ -115,7 +115,7 @@ def lint(root: Path, files: list[str]) -> bool:
         ok = run_linter("ruff", [ruff, "check", "--no-cache", *pythons], root) and ok
         if (root / ".pylintrc").is_file():
             ok = run_linter("pylint", ["pylint", "--score=n", *pythons], root) and ok
-    ok = lint_skills(root, files) and ok
+    ok = lint_markdown(root, files) and ok
     return check_size(guard, paths) and ok
 
 

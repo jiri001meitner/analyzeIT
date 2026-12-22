@@ -76,7 +76,8 @@ fi
 
 # agent-guard: testy strážce skillů (kanonická verze v linuxadm/scripts/agent_guard).
 # Testuje obsah indexu, ne pracovní strom: limit délky souborů programu
-# v commitu (skill modularita) a při změně strážce nebo skillů jeho testy.
+# v commitu (skill modularita), všechen Markdown v repozitáři (mdl, bez
+# výjimek, i soubory mimo commit) a při změně strážce nebo skillů jeho testy.
 guard_paths='^(scripts/agent_guard/|skills/|\.claude/skills|\.agents/|\.claude/settings\.json|\.codex/|\.github/hooks/)'
 mapfile -t guard_staged < <(git diff --cached --name-only --diff-filter=ACMR)
 if ! git diff --cached --quiet; then
@@ -86,6 +87,11 @@ if ! git diff --cached --quiet; then
   guard_dir="$guard_snap/scripts/agent_guard"
   if ! python3 "$guard_dir/guard_max_lines.py" "$guard_snap" "${guard_staged[@]}" >&2; then
     echo "pre-commit: soubory nad limitem délky (skill modularita), commit zastaven" >&2
+    exit 1
+  fi
+  mapfile -t guard_md < <(git ls-files -- '*.md' '*.markdown')
+  if ! python3 "$guard_dir/guard_markdown.py" "$guard_snap" "${guard_md[@]}" >&2; then
+    echo "pre-commit: Markdown v repozitáři neprošel mdl, commit zastaven" >&2
     exit 1
   fi
   if git diff --cached --name-only | grep -qE "$guard_paths"; then

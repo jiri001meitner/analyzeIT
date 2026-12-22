@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
+
 from guard_case import GuardCase, Session, reason
 from guard_fixtures import (
     SKILL_ISOLATE,
 )
 from guard_module import (
+    git,
     guard_session,
 )
 
@@ -25,6 +28,49 @@ class VerifyTest(GuardCase):
         session.bash("true check_conf.sh")
         self.assertFalse(session.stop())
         session.edit("conf/a.conf")
+        self.assertEqual(session.stop().get("decision"), "block")
+
+    def test_commit_is_not_an_edit(self) -> None:
+        """Commit ověřeného souboru není úprava: ověření platí dál, změna obsahu ho zruší."""
+        session = Session(self.project)
+        session.read("skills/edit-skill/SKILL.md")
+        conf = self.project / "conf" / "a.conf"
+
+        def write(text: str) -> None:
+            conf.write_text(text, encoding="utf-8")
+
+        session.bash("úprava", effect=lambda: write("y\n"))
+        session.bash("true check_conf.sh")
+
+        def commit() -> None:
+            git(self.project, "add", "-A")
+            git(self.project, "commit", "-qm", "x")
+
+        session.bash("git commit -qm x", effect=commit)
+        self.assertFalse(session.stop())
+        session.bash("touch", effect=lambda: write("y\n"))
+        self.assertFalse(session.stop())
+        session.bash("úprava", effect=lambda: write("z\n"))
+        self.assertEqual(session.stop().get("decision"), "block")
+
+    def test_same_size_and_time_is_still_an_edit(self) -> None:
+        """Rozhoduje obsah: změna se stejnou velikostí a vráceným časem je úprava."""
+        session = Session(self.project)
+        session.read("skills/edit-skill/SKILL.md")
+        conf = self.project / "conf" / "a.conf"
+
+        def write() -> None:
+            conf.write_text("y\n", encoding="utf-8")
+
+        session.bash("úprava", effect=write)
+        session.bash("true check_conf.sh")
+        stat = conf.stat()
+
+        def same_size_same_time() -> None:
+            conf.write_text("z\n", encoding="utf-8")
+            os.utime(conf, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+        session.bash("úprava", effect=same_size_same_time)
         self.assertEqual(session.stop().get("decision"), "block")
 
     def test_message_names_only_files_since_last_verification(self) -> None:

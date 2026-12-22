@@ -23,7 +23,7 @@ class ActivityChecks(GuardBase):
         return start if start is not None else time.time_ns()
 
     def own_changes(
-        self, changed: list[str], after: dict[str, list[int]], since: int
+        self, changed: list[str], after: dict[str, list[int | str]], since: int
     ) -> tuple[list[str], str]:
         """Změněné soubory bez těch, které podle deníku udělala jiná session.
 
@@ -31,7 +31,7 @@ class ActivityChecks(GuardBase):
         """
         if not self.actor or not changed:
             return changed, ""
-        mtimes = {self.root / rel: max(after.get(rel, [0])[0], 0) for rel in changed}
+        mtimes = {self.root / rel: max(int(after.get(rel, [0])[0]), 0) for rel in changed}
         foreign = guard_activity.foreign_changes(self.actor, self.root, mtimes, since)
         note = ""
         if foreign:

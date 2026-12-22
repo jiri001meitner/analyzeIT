@@ -29,16 +29,23 @@ def tracked_files(root: Path) -> list[str]:
     return [f for f in out.split("\0") if f]
 
 
+def load_guard(root: Path, label: str) -> Guard | None:
+    """Pravidla strážce projektu; None (a hlášení), když je nejde načíst."""
+    try:
+        return Guard(root, load_skills(root), empty_state())
+    except GuardConfigError as exc:
+        print(f"{label}: pravidla strážce nejde načíst: {exc}", file=sys.stderr)
+        return None
+
+
 def main(argv: list[str]) -> int:
     """Vstupní bod."""
     if not argv:
         print("použití: guard_max_lines.py <kořen> (<soubor>… | --all)", file=sys.stderr)
         return 2
     root = Path(argv[0]).resolve()
-    try:
-        guard = Guard(root, load_skills(root), empty_state())
-    except GuardConfigError as exc:
-        print(f"max_lines: pravidla nejde načíst: {exc}", file=sys.stderr)
+    guard = load_guard(root, "max_lines")
+    if guard is None:
         return 1
     if guard.size_rule() is None:
         return 0

@@ -21,9 +21,9 @@ scripts/agent_guard/versions.py                 # tagy v souborech projektu
 ```
 
 - **„tag je zastaralý“**: změna v repozitáři, oddíl 2 nebo 4.
-- **„běží starší artefakt než v registru“**: tag je v pořádku, stačí
-  postup nasazení projektu (pull a nové kontejnery); `docker compose
-  restart` nový image nepoužije.
+- **„běží starší artefakt než v registru“**: tag je v pořádku, stačí postup
+  nasazení projektu (pull a nové kontejnery); `docker compose restart` nový
+  image nepoužije.
 - **„nedostupný, neověřeno“** (kód 2): o hostu nic nevíme, v hlášení ho
   uveď. Kód 0 = ověřeno vše.
 
@@ -43,8 +43,9 @@ Co nástroje nevidí: místní image sestavené na hostu (zjisti, z jakého
 
 Před každou změnou image databáze, i v rámci stejné hlavní verze:
 
-1. Záloha je dump nástrojem databáze (`pg_dump -Fc`, `mariadb-dump
-   --single-transaction --routines --events`), ne kopie běžícího svazku.
+1. Záloha je dump nástrojem databáze (`pg_dump -Fc`,
+   `mariadb-dump --single-transaction --routines --events`), ne kopie běžícího
+   svazku.
 1. **Ověř ji zkušební obnovou** do dočasné databáze a porovnej počty řádků.
    Neověřená záloha se za zálohu nepočítá.
 1. Před změnou hlavní verze zastav vše, co do databáze zapisuje, a udělej
@@ -79,8 +80,8 @@ Pasti:
 - **`deploy.sh`, který dělá `git pull`, dál běží ve staré verzi.** Krok
   přidaný týmž commitem se neprovede. Skript se po pullu, který ho změnil,
   musí spustit znovu; pokud to neumí, nasaď nejdřív jeho opravu.
-- **Kódy chyb se mění.** PostgreSQL od 18 hlásí porušení `ON DELETE
-  RESTRICT` jako `23001`, ne `23503`.
+- **Kódy chyb se mění.** PostgreSQL od 18 hlásí porušení `ON DELETE RESTRICT`
+  jako `23001`, ne `23503`.
 - Starý svazek nemaž. Smaže ho uživatel po ověření provozu.
 
 Pořadí: lokální instance, celá sada testů nad novou verzí, jeden server,

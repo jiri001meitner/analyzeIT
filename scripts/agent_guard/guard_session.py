@@ -14,6 +14,7 @@ from guard_checks_size import SizeChecks
 from guard_checks_verify import VerifyChecks
 from guard_git import changed_files, rel_to_root, snapshot
 from guard_heredoc import without_data_heredocs
+from guard_orphans import orphan_report
 from guard_outgoing import runs_push
 from guard_paths import required_path, skill_md_name
 from guard_rules import Skill
@@ -134,7 +135,7 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
         if before is None:
             return Decision()
         after = snapshot(self.root)
-        changed, note = self.own_changes(changed_files(before, after), after, since)
+        changed, note = self.own_changes(changed_files(before, after, self.root), after, since)
         if changed:
             self.state["stop_blocks"] = 0
         need: list[Skill] = []
@@ -165,9 +166,9 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
         )
 
     def stop(self, stop_hook_active: bool) -> Decision:
-        """Konec práce: ověření, délka upravených souborů a CI pushnutých commitů."""
+        """Konec práce: ověření, délka souborů, CI pushnutých commitů a procesy testů."""
         ci, ci_note = self.ci_missing()
-        missing = self.unverified() + self.oversized() + ci
+        missing = self.unverified() + self.oversized() + ci + orphan_report()
         if not missing:
             self.state["stop_blocks"] = 0
             return Decision(user_message=ci_note)

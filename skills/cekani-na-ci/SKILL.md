@@ -55,6 +55,7 @@ gh run list --commit "$sha" --json workflowName,conclusion
   např. `gh run list --commit "$sha" --json status,conclusion` ve smyčce
   se `sleep 60`. Vzniklo po vyčerpání limitu šesti souběžnými
   `gh run watch` (ImageMagick #9126 až #9128): hodinu nešel žádný dotaz.
+
 - **Vyčerpaný limit** (`API rate limit exceeded`): nezkoušej dotazy znovu,
   čas obnovení ukáže `gh api rate_limit --jq .resources.core.reset`.
   Uživateli ohlas, do kdy CI nejde ověřit, a ověř ho po obnovení jedním
@@ -63,18 +64,22 @@ gh run list --commit "$sha" --json workflowName,conclusion
 - Běhy se nemusí objevit hned. Workflow, který se změny netýká (filtr
   `paths`), se nespustí vůbec; repozitář bez běhů po 90 s strážce bere jako
   repozitář bez CI.
+
 - **Varování** v anotacích běhu (`gh run view <id>`, oddíl ANNOTATIONS),
   např. „Node.js 20 is deprecated“, se řeší jako selhání, i když je běh
   `success` (AGENTS.md, kapitola 8, skill `aktualni-verze`). Strážce
   varování zatím nehlídá.
+
 - **`action_required`** u pushe do cizího repozitáře není selhání: běh čeká,
   až ho schválí správce (první příspěvek z forku). Neopravuj nic a nepushuj
   znovu; uživateli ohlas, že CI čeká na schválení, a výsledek zkontroluj,
   až proběhne (skill `prispivani-do-cizich-projektu`, oddíl 3, bod 3).
+
 - **Workflow rozbitý v repozitáři** (stejný závěr i u posledních nejméně
   5 dokončených běhů jiných commitů, např. upstream „Auto approve Dependabot
   PRs“ se `startup_failure` u každého PR) není selhání tvého commitu: oprava
   ani push nic nezmění. Strážce ho neblokuje; uživateli ho ohlas jako fakt.
+
 - **Selhání v přípravě runneru** cizího repozitáře (krok instalace,
   setup, checkout; např. apt `403 Forbidden` z `packages.microsoft.com`
   u CodeQL v ImageMagick #9128) není selhání tvého commitu. Máš-li
@@ -82,8 +87,10 @@ gh run list --commit "$sha" --json workflowName,conclusion
   Bez něj (`gh run rerun` hlásí „cannot be rerun“) ho spustí jen správce:
   prázdný commit kvůli novému běhu nepushuj, uživateli to ohlas. Strážce
   ho v tom případě neblokuje.
+
 - **Selhání** oprav, commitni a pushni znovu, pak sleduj nový commit.
   Logy čti filtrem (`skills/cteni-logu-bez-tajemstvi`).
+
 - Uživateli hlas výsledek CI (který workflow, `success`/`failure`), ne jen
   „pushnuto“.
 
