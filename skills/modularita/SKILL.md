@@ -88,7 +88,7 @@ na řádek:
 
 ```text
 # glob  limit  # důvod, kdo a kdy schválil
-roles/x/files/generovany.py  450  # generovaný klient API, schválil uživatel 2026-12-01
+roles/x/files/api.py  450  # generovaný klient API, schválil uživatel 2026-12-01
 ```
 
 Soubor upravuje **jen uživatel osobně**. Strážce agentovi jeho úpravu

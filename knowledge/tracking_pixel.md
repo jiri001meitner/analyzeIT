@@ -56,7 +56,7 @@ analyzeIT provides an ultra-lightweight 1x1 transparent GIF endpoint:
 | Feature | Tracking Pixel (`/pixel.gif`) | JavaScript Tracker (`/hit`) |
 | :- | :- | :- |
 | **JS Needed** | None (HTML image tag) | Required |
-| **Payload Size** | 43 bytes (GIF) / 204 response | ~2-5 KB script + JSON POST |
+| **Payload Size** | 43 bytes (GIF) / 204 response | ~2–5 KB script + JSON |
 | **Dual-Stack** | Supported (dual image tags) | Supported (async fetch) |
 | **DOM Data** | Referer, User-Agent, IP only | Viewport, scroll, events |
 | **WebRTC STUN** | Not possible | Full ICE candidate discovery |

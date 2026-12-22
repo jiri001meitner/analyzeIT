@@ -40,7 +40,8 @@ The official Tor Browser implements rigorous anti-fingerprinting defenses:
 When visitors manually configure a standard browser to proxy through Tor
 (`127.0.0.1:9050`):
 
-- **Dual-Stack Probe Bypass**: Standard browsers may route IPv4 through Tor while
+- **Dual-Stack Probe Bypass**: Standard browsers may route IPv4 through Tor
+  while
   executing IPv6 requests directly over the physical network interface.
 - **WebRTC Leaks**: Standard browsers allow STUN discovery, revealing genuine
   private and public IP addresses.

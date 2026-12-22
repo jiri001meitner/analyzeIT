@@ -47,7 +47,8 @@ a `deploy-pages`). Dotčené použití uprav ve stejném commitu.
 ## 3. Ověření
 
 ```bash
-scripts/agent_guard/versions.py               # workflowy, requirements*.txt, image
+# workflowy, requirements*.txt, image
+scripts/agent_guard/versions.py
 scripts/agent_guard/versions.py <soubor>...   # jen vybrané soubory
 ```
 

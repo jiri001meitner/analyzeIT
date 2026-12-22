@@ -16,7 +16,8 @@ nic neříká o tom, kdy ho host naposledy stáhl.
 
 ```bash
 scripts/agent_guard/versions.py                 # tagy v souborech projektu
-~/linuxadm/scripts/image_stav.py                # běžící kontejnery, všechny hosty
+# běžící kontejnery, všechny hosty
+~/linuxadm/scripts/image_stav.py
 ~/linuxadm/scripts/image_stav.py -l vps.wg      # jen vybraný host
 ```
 

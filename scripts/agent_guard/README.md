@@ -44,7 +44,8 @@ psaní skillu spouštěče vždy promyslely.
 Skilly načítají nativně i nástroje (Claude Code, Codex, Gemini/agy) přes
 symlinky `.claude/skills` a `.agents/skills`. Frontmatter proto musí odpovídat
 [specifikaci Agent Skills](https://agentskills.io/specification): platný YAML
-(popis s dvojtečkou a mezerou dej do uvozovek) a na nejvyšší úrovni jen `name`, `description`,
+(popis s dvojtečkou a mezerou dej do uvozovek) a na nejvyšší úrovni jen `name`,
+`description`,
 `license`, `compatibility`, `metadata` a `allowed-tools`. Validátor
 `skills-ref` jiná pole odmítá, proto je blok strážce pod `metadata`. Strážce
 `guard` na nejvyšší úrovni odmítne jako chybu konfigurace.
@@ -58,7 +59,7 @@ metadata:
       - "~/docker/icinga/**"                       # mimo repozitář
     commands:                    # regexy na příkaz v shellu
       - '\bansible-playbook\b'
-    requires:                    # soubory, které se musí přečíst spolu se skillem
+    requires:                    # soubory, které se musí přečíst se skillem
       - "~/weby/knowledge/standardy/zakladni-pravidla.md"
     verify:                      # po úpravě souborů z paths musí proběhnout
       - paths: ["roles/*/templates/**/Caddyfile*.j2"]
@@ -68,9 +69,10 @@ metadata:
     foreign_repos:               # jen skill pro přispívání do cizích projektů
       own_owners: [jiri001meitner]
       forbid: ['Co-Authored-By:\s*Claude']     # regexy, bez ohledu na velikost
-      confirm: true                            # push, PR, komentář schválí uživatel
+      # push, PR i komentář schválí uživatel
+      confirm: true
     ci_after_push:               # jen skill cekani-na-ci
-      settle_seconds: 90                       # bez běhů do té doby: repo CI nemá
+      settle_seconds: 90                       # bez běhů do té doby: bez CI
       message: "sleduj běhy do konce"
     max_lines:                   # jen skill modularita: limit délky souborů
       limit: 200
@@ -84,7 +86,8 @@ metadata:
         message: "postup revize"
     isolate:                     # náročný příkaz jen přes obal s limity
       commands: ['(?:^|[;&|(]\s*)magick\b']   # regexy na příkaz
-      wrapper: 'skills/izolovane-testy/scripts/izolovane\.sh'   # musí příkaz spouštět
+      # obal, který musí příkaz spouštět
+      wrapper: 'skills/izolovane-testy/scripts/izolovane\.sh'
       message: "proč a jak"
 ```
 

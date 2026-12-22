@@ -17,7 +17,8 @@ criteria for the analyzeIT platform.
 - [ ] Transparent 1x1 tracking pixel endpoint (`/pixel.gif` zero-allocation)
 - [ ] In-memory site token validation
 - [ ] GeoIP resolution engine (country, region, city, ASN/ISP lookup)
-- [ ] Configurable IP storage mode (`full`, `mask_1_byte`, `mask_2_bytes`, `hash`)
+- [ ] Configurable IP storage mode (`full`, `mask_1_byte`, `mask_2_bytes`,
+  `hash`)
 - [ ] Dual-stack DNS endpoint routing (`ipv4.` and `ipv6.` via shared socket)
 - [ ] Tracking JS with non-blocking dual-stack IP probe (`sendBeacon`/`fetch`)
 - [ ] Dual-stack WebRTC STUN probe in tracking JS (IPv4 & IPv6 candidates)
