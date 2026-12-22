@@ -11,9 +11,9 @@ analyzeIT provides an ultra-lightweight 1x1 transparent GIF endpoint:
 - **Zero-Allocation Ingestion**: The transparent 1x1 GIF payload is precisely
   43 bytes. The Go Ingestion Service holds this byte array statically in memory
   (`var gif1x1 = []byte{...}`) and streams it instantly with HTTP 200.
-- **Cache Invalidation**: Served with strict HTTP headers (`Cache-Control:
-  no-store, no-cache, must-revalidate, max-age=0`) ensuring every pageview or
-  email open triggers an authentic hit.
+- **Cache Invalidation**: Served with strict HTTP headers
+  (`Cache-Control: no-store, no-cache, must-revalidate, max-age=0`) ensuring
+  every pageview or email open triggers an authentic hit.
 
 ## 2. Key Use Cases
 
@@ -30,6 +30,7 @@ analyzeIT provides an ultra-lightweight 1x1 transparent GIF endpoint:
    The browser executes independent network connections across both protocol
    stacks without executing a single line of JavaScript. This enables VPN leak
    and DS-Lite detection even for privacy-hardened environments.
+
 1. **No-Script Fallback**:
    Allows measuring visitors who disable JavaScript or utilize aggressive
    script-blocking extensions:
@@ -43,14 +44,17 @@ analyzeIT provides an ultra-lightweight 1x1 transparent GIF endpoint:
 
 1. **External Channel Telemetry**:
    Enables analytics in contexts where JavaScript execution is prohibited:
-   - Email newsletter open rates.
-   - Markdown documents (e.g., GitHub README badges).
-   - RSS feeds and syndication readers.
+
+   Email newsletter open rates.
+
+   Markdown documents (e.g., GitHub README badges).
+
+   RSS feeds and syndication readers.
 
 ## 3. Comparison: Tracking Pixel vs. JavaScript Collector
 
 | Feature | Tracking Pixel (`/pixel.gif`) | JavaScript Tracker (`/hit`) |
-| :--- | :--- | :--- |
+| :- | :- | :- |
 | **JS Needed** | None (HTML image tag) | Required |
 | **Payload Size** | 43 bytes (GIF) / 204 response | ~2-5 KB script + JSON POST |
 | **Dual-Stack** | Supported (dual image tags) | Supported (async fetch) |

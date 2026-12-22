@@ -49,13 +49,18 @@ layer:
 ```
 
 1. **DNS Records**:
-   - `analytics.domain`: Both A and AAAA records (standard primary endpoint).
-   - `ipv4.analytics.domain`: Only an A record pointing to host IPv4.
-   - `ipv6.analytics.domain`: Only an AAAA record pointing to host IPv6.
+
+   `analytics.domain`: Both A and AAAA records (standard primary endpoint).
+
+   `ipv4.analytics.domain`: Only an A record pointing to host IPv4.
+
+   `ipv6.analytics.domain`: Only an AAAA record pointing to host IPv6.
 1. **Reverse Proxy (Caddy)**:
-   - Listens on all three hostnames.
-   - Proxies all incoming requests over the same Unix Domain Socket
-     (`/var/run/analyzeit.sock`) to the Go Ingestion Service.
+
+   Listens on all three hostnames.
+
+   Proxies all incoming requests over the same Unix Domain Socket
+   (`/var/run/analyzeit.sock`) to the Go Ingestion Service.
 
 ### Client-Side Execution and Resilience
 
@@ -63,10 +68,13 @@ layer:
    (URL, referer, screen metrics) to the primary dual-stack endpoint.
 1. **Asynchronous Probe**: If enabled, the tracking script performs an
    asynchronous, non-blocking ping to the complementary IP endpoint:
-   - Uses `fetch` with `keepalive: true` or `navigator.sendBeacon`.
-   - Constrained by a strict timeout (e.g., 1,500 ms) so clients without IPv6
-     connectivity experience zero delay.
-   - Passes the same `visitor_id` and `session_id`.
+
+   Uses `fetch` with `keepalive: true` or `navigator.sendBeacon`.
+
+   Constrained by a strict timeout (e.g., 1,500 ms) so clients without IPv6
+   connectivity experience zero delay.
+
+   Passes the same `visitor_id` and `session_id`.
 1. **Aggregation**: The Batch Worker merges both IP records into the visitor's
    session profile in Databend.
 
@@ -79,10 +87,12 @@ misconfigured or partial VPN tunnels (IPv6 leak vulnerability):
    traffic (`0.0.0.0/0`) through the encrypted tunnel while leaving local IPv6
    interfaces unrouted (`::/0`) or enabled on the host network.
 1. **ASN and Geolocation Discrepancy**:
-   - **IPv4**: Originates from a known datacenter or commercial VPN provider
-     (e.g., M247, Datacamp, DigitalOcean, NordVPN).
-   - **IPv6**: Originates from the visitor's genuine residential internet
-     service provider (e.g., Deutsche Telekom, Comcast, O2).
+
+   **IPv4**: Originates from a known datacenter or commercial VPN provider
+   (e.g., M247, Datacamp, DigitalOcean, NordVPN).
+
+   **IPv6**: Originates from the visitor's genuine residential internet
+   service provider (e.g., Deutsche Telekom, Comcast, O2).
 1. **Unmasking True Location**: By comparing the ASNs and GeoIP attributes of
    both addresses within the same session, analyzeIT can flag sessions with
    `vpn_leak: true`, exposing the visitor's actual physical location.
@@ -106,9 +116,12 @@ operate under Dual-Stack Lite (DS-Lite, RFC 6333) or Carrier-Grade NAT (CGNAT):
    observes multiple distinct residential IPv6 prefixes mapping to the same
    public IPv4 AFTR gateway.
 1. **Connection Profile Tagging**: analyzeIT can categorize visitor traffic:
-   - `native_dual_stack`: Dedicated/unshared public IPv4 and native IPv6.
-   - `ds_lite`: Native IPv6 paired with a shared ISP CGNAT IPv4 address.
-   - `ipv4_only` / `ipv6_only`: Single-protocol connectivity.
+
+   `native_dual_stack`: Dedicated/unshared public IPv4 and native IPv6.
+
+   `ds_lite`: Native IPv6 paired with a shared ISP CGNAT IPv4 address.
+
+   `ipv4_only` / `ipv6_only`: Single-protocol connectivity.
 
 ## 6. NAT Detection: Residential NAT vs. CGNAT vs. Native End-to-End
 

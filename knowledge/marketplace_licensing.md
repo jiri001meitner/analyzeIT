@@ -71,8 +71,10 @@ On the base Bitcoin layer, splitting is enforced directly by the ledger:
 
 1. **Atomic Multi-Output Transaction**: When purchasing via on-chain Bitcoin,
    the payment transaction defines multiple outputs simultaneously:
-   - Output 0: Developer's Bitcoin address (e.g., 80% of price).
-   - Output 1: Marketplace platform address (e.g., 20% platform fee).
+
+   Output 0: Developer's Bitcoin address (e.g., 80% of price).
+
+   Output 1: Marketplace platform address (e.g., 20% platform fee).
 1. **Trustless Execution**: The transaction is mined atomically in a single
    block. The marketplace never takes custody of the developer's funds; the
    buyer pays both parties directly in one cryptographic operation.
