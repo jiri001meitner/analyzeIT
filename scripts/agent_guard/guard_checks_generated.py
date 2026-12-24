@@ -2,7 +2,8 @@
 
 Zdrojový kód je v TypeScriptu (skill `typescript`). JavaScript je v projektu
 jen jako výstup sestavení, který git ignoruje, nebo jako převzatý cizí soubor
-(`exclude` pravidla `max_lines`, např. `vendor/`). Zápis nástrojem se zamítne
+(`exclude` pravidla `max_lines`, např. `vendor/`), anebo ho uživatel schválil
+řádkem `<glob> zdroj # důvod` v souboru výjimek. Zápis nástrojem se zamítne
 i v ignorovaném adresáři: výstup sestavení se nepíše ručně.
 """
 
@@ -30,6 +31,7 @@ class GeneratedChecks(SizeChecks):
             found is not None
             and any(glob_matches(r, path, self.root) for r in found[1].paths)
             and not self.is_foreign(path)
+            and not self.is_approved_source(path)
         )
 
     def _generated_advice(self) -> str:

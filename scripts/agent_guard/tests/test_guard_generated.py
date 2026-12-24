@@ -79,6 +79,17 @@ class GeneratedTest(GuardCase):
         self.assertEqual(self.command("build/a.js"), {})
         self.assertEqual(self.command("vendor/a.js"), {})
 
+    def test_approved_source(self) -> None:
+        """Soubor schválený slovem `zdroj` projde, jiný ani samotný limit ne."""
+        lines = "ref/*.js zdroj  # zmrazená reference\nb.js 90  # jen limit délky\n"
+        (self.project / "modularita-vyjimky.txt").write_text(lines, encoding="utf-8")
+        (self.project / "ref").mkdir()
+        self.assert_allowed(self.write(self.project / "ref" / "a.js"))
+        self.assert_denied(self.write(self.project / "a.js"))
+        self.assert_denied(self.write(self.project / "b.js"))
+        self.assert_denied(self.write(self.project / "modularita-vyjimky.txt"))
+        self.assertEqual(self.command("ref/a.js"), {})
+
     def test_cli(self) -> None:
         """Pre-commit: soubor v JavaScriptu vrátí kód 1, převzatý ne."""
         for rel in ("a.js", "b.ts", "vendor/c.js"):

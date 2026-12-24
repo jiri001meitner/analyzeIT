@@ -91,6 +91,9 @@ na řádek:
 roles/x/files/api.py  450  # generovaný klient API, schválil uživatel 2026-12-01
 ```
 
+Slovo `zdroj` místo limitu povoluje zdrojový JavaScript (skill
+[typescript](../typescript/SKILL.md)); limit délky pro něj platí dál.
+
 Soubor upravuje **jen uživatel osobně**. Strážce agentovi jeho úpravu
 zamítne a změnu příkazem nepustí do konce práce. Když rozdělení nedává
 smysl, navrhni uživateli výjimku i s důvodem a nech ho, ať ji zapíše sám.

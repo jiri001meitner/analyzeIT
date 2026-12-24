@@ -19,8 +19,10 @@ from guard_paths import glob_matches
 from guard_ruff_noqa import EXCEPTIONS as RUFF_EXCEPTIONS
 from guard_rules import SizeRule, Skill
 
-# Řádek souboru výjimek: glob a limit (zbytek za # je důvod).
+# Řádek souboru výjimek: glob a limit nebo SOURCE_WORD (zbytek za # je důvod).
 EXCEPTION_FIELDS = 2
+# Místo limitu: soubor smí být zdrojový, i když ho `generated_only` zakazuje.
+SOURCE_WORD = "zdroj"
 
 
 def line_count(text: str) -> int:
@@ -37,14 +39,26 @@ class SizeChecks(GuardBase):
         """Skill s pravidlem `max_lines` a pravidlo, má-li ho projekt."""
         return next(((s, s.size) for s in self.skills if s.size), None)
 
-    def _exceptions(self, rule: SizeRule) -> list[tuple[str, int]]:
-        """Výjimky ze souboru výjimek: řádek `<glob> <limit> # důvod`."""
+    def _exceptions(self, rule: SizeRule) -> list[tuple[str, str]]:
+        """Výjimky ze souboru výjimek: řádek `<glob> <limit nebo zdroj> # důvod`."""
         found = []
         for line in file_text(self.root / rule.exceptions).splitlines():
             parts = line.split("#", 1)[0].split()
-            if len(parts) == EXCEPTION_FIELDS and parts[1].isdigit():
-                found.append((parts[0], int(parts[1])))
+            if len(parts) == EXCEPTION_FIELDS:
+                found.append((parts[0], parts[1]))
         return found
+
+    def _exception_values(self, path: Path) -> list[str]:
+        """Hodnoty výjimek (limit, nebo SOURCE_WORD), které platí pro soubor."""
+        found = self.size_rule()
+        rel = rel_to_root(path, self.root)
+        if found is None or rel is None:
+            return []
+        return [v for g, v in self._exceptions(found[1]) if PurePosixPath(rel).full_match(g)]
+
+    def is_approved_source(self, path: Path) -> bool:
+        """Schválil uživatel soubor z `generated_only` jako zdrojový?"""
+        return SOURCE_WORD in self._exception_values(path)
 
     def size_limit(self, path: Path) -> int | None:
         """Limit řádků souboru; None, když se na soubor pravidlo nevztahuje."""
@@ -56,8 +70,7 @@ class SizeChecks(GuardBase):
             return None
         if any(glob_matches(r, path, self.root) for r in rule.exclude):
             return None
-        rel = rel_to_root(path, self.root) or ""
-        limits = [n for g, n in self._exceptions(rule) if PurePosixPath(rel).full_match(g)]
+        limits = [int(v) for v in self._exception_values(path) if v.isdigit()]
         return max([rule.limit, *limits])
 
     def is_foreign(self, path: Path) -> bool:

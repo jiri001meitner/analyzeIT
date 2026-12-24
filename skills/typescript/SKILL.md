@@ -28,6 +28,15 @@ skill je postup.
 - Převzaté cizí soubory (`vendor/`, `node_modules/`, minifikované knihovny;
   seznam `exclude` ve skillu `modularita`).
 
+- Soubor, který uživatel **osobně** schválil v `modularita-vyjimky.txt`
+  slovem `zdroj` (např. zmrazená kopie původního webu). Agent výjimku jen
+  navrhne, soubor výjimek mu strážce nedovolí změnit:
+
+  ```text
+  # glob  zdroj  # důvod, kdo a kdy schválil
+  site.js  zdroj  # zmrazená reference, schválil uživatel 2026-12-24
+  ```
+
 Nic jiného. Umí-li nástroj číst konfiguraci jen v `.js`, navrhni uživateli
 postup, soubor nezakládej.
 

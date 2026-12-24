@@ -31,6 +31,8 @@ Text pokynu to nezaručí. Strážce to vynutí na úrovni prostředí:
    sestavení (skill `typescript`, klíč `generated_only`). Zápis nástrojem se
    zamítne; soubor vytvořený příkazem, který git neignoruje a který není
    převzatý (`exclude` pravidla `max_lines`), nepustí konec práce ani commit.
+   Výjimku zapíše jen uživatel do `modularita-vyjimky.txt` jako
+   `<glob> zdroj # důvod`.
 1. **Úklid po testech.** Na konci práce strážce vypíše opuštěné procesy
    testů (prohlížeč bez okna nebo testovací server, jehož rodič zanikl
    a převzal ho init či `systemd --user`) a nepustí konec, dokud je agent
