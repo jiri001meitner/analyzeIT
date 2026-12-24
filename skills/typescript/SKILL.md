@@ -51,8 +51,14 @@ na stroji, odkud se nasazuje, nikdy na cílovém serveru.
 
 - `strict` a `noUncheckedIndexedAccess`; kontrola (`tsc --noEmit`,
   `astro check`) je v ověření projektu a v jeho CI nebo pre-commit hooku.
-- V linuxadm překládá a kontroluje `scripts/typescript/tsc.sh` (verze
-  v `package-lock.json` vedle něj, společné volby v `tsconfig.zaklad.json`).
+- Projekt bez vlastního `package.json` používá sdílený nástroj
+  `scripts/typescript/` z linuxadm (`nastroje = ["typescript"]`
+  v `projekty.toml`): `tsc.sh` je překladač v zamčené verzi,
+  `kontrola.sh` ověří každý `tsconfig.json`, který rozšiřuje
+  `tsconfig.zaklad.json`, a `sestav.sh <tsconfig> <cíl>` přeloží zdroje
+  a přepíše jen změněné soubory (časy ostatních zůstanou).
+- Role v linuxadm mají zdroje v `roles/<role>/ts/` a překládá je úloha role
+  na řídicím stroji. Výstup v `files/` je v `.gitignore`.
 
 ## Převod z JavaScriptu
 
