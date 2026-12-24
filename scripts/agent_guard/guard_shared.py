@@ -14,7 +14,13 @@ from pathlib import Path, PurePosixPath
 # Sdílené skilly pro weby (cíle s `web = true` v projekty.toml).
 WEB_SKILLS = ("web-uprava", "web-zalozeni", "web-overeni")
 # Sdílené skilly, které patří do každého cíle.
-COMMON_SKILLS = ("aktualni-verze", "cekani-na-ci", "modularita", "povyseni-image-docker")
+COMMON_SKILLS = (
+    "aktualni-verze",
+    "cekani-na-ci",
+    "modularita",
+    "povyseni-image-docker",
+    "typescript",
+)
 SHARED_SKILLS = COMMON_SKILLS + WEB_SKILLS
 CANONICAL_MARKER = "scripts/agent_guard/rozvoz.py"
 

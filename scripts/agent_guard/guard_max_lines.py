@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Kontrola limitu délky souborů programu (pravidlo `max_lines`, skill `modularita`).
+"""Kontrola souborů programu: limit délky (pravidlo `max_lines`, skill `modularita`)
+a soubory, které smí vzniknout jen sestavením (`generated_only`, skill `typescript`).
 
 Stejná pravidla jako strážce při úpravách, ale pro zadané soubory nebo pro
 celý repozitář. Volá ji `.githooks/pre-commit` pro soubory v commitu, takže
@@ -8,7 +9,7 @@ limit platí i pro změny mimo agenta.
     guard_max_lines.py <kořen> <soubor>…   # soubory relativně ke kořeni
     guard_max_lines.py <kořen> --all       # všechny soubory v gitu (přehled dluhu)
 
-Návratový kód 1, když některý soubor limit překračuje.
+Návratový kód 1, když některý soubor pravidlo porušuje.
 """
 
 from __future__ import annotations
@@ -47,13 +48,11 @@ def main(argv: list[str]) -> int:
     guard = load_guard(root, "max_lines")
     if guard is None:
         return 1
-    if guard.size_rule() is None:
-        return 0
     files = tracked_files(root) if argv[1:] == ["--all"] else argv[1:]
     paths = [root / f for f in files if (root / f).is_file()]
-    problems = guard.oversized(paths)
+    problems = guard.file_problems(paths)
     if problems:
-        print("Soubory nad limitem délky:\n" + "\n".join(problems), file=sys.stderr)
+        print("Soubory proti pravidlům projektu:\n" + "\n".join(problems), file=sys.stderr)
         return 1
     return 0
 

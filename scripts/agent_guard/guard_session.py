@@ -10,7 +10,7 @@ from guard_agent_types import Decision
 from guard_checks_activity import ActivityChecks
 from guard_checks_ci import CiChecks
 from guard_checks_foreign import ForeignChecks
-from guard_checks_size import SizeChecks
+from guard_checks_generated import GeneratedChecks
 from guard_checks_verify import VerifyChecks
 from guard_git import changed_files, rel_to_root, snapshot
 from guard_heredoc import without_data_heredocs
@@ -25,14 +25,14 @@ READ_VERBS = re.compile(r"\b(cat|sed|head|tail|less|bat|more)\b")
 SKILL_PATH = re.compile(r"(?:^|[\s/'\"=])skills/([^/\s'\"]+)/SKILL\.md")
 
 
-class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
+class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, GeneratedChecks):
     """Vyhodnocuje normalizované události jedné session."""
 
     # události před akcí ----------------------------------------------------
 
     def pre_edit(self, path: Path, new_text: str, result: str | None = None) -> Decision:
         """Úprava souboru nástrojem (Edit, Write…); `result` = obsah po úpravě, zná-li se."""
-        decision = self.check_size_edit(path, result)
+        decision = self.check_file_edit(path, result)
         if decision.action != "allow":
             return decision
         decision = self._require(
@@ -85,13 +85,15 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
             self._reads()[name] = seq
 
     def post_edit(self, path: Path) -> Decision:
-        """Soubor byl upraven nástrojem; zpětná vazba, je-li nad limitem délky."""
+        """Soubor byl upraven nástrojem; zpětná vazba, porušuje-li pravidla projektu."""
         self.activity_end(f"edit:{path}")
         self.state["edits"][path.as_posix()] = next_seq(self.state)
         self.state["stop_blocks"] = 0
-        problems = self.oversized([path])
+        problems = self.file_problems([path])
         if problems:
-            return Decision("feedback", "Soubor přesahuje limit délky:\n" + "\n".join(problems))
+            return Decision(
+                "feedback", "Soubor porušuje pravidla projektu:\n" + "\n".join(problems)
+            )
         return Decision()
 
     def post_bash(self, command: str, tool_use_id: str, cwd: Path | None = None) -> Decision:
@@ -149,9 +151,9 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
                 self._require(need, f"příkaz změnil {', '.join(changed)}").reason
                 + " Změna už proběhla: po načtení skillu ji zkontroluj a oprav."
             )
-        problems = self.oversized(paths)
+        problems = self.file_problems(paths)
         if problems:
-            reasons.append("Příkaz změnil soubor nad limitem délky:\n" + "\n".join(problems))
+            reasons.append("Příkaz změnil soubor proti pravidlům projektu:\n" + "\n".join(problems))
         return Decision("feedback", "\n".join(reasons)) if reasons else Decision()
 
     def compacted(self) -> Decision:
@@ -166,9 +168,9 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, SizeChecks):
         )
 
     def stop(self, stop_hook_active: bool) -> Decision:
-        """Konec práce: ověření, délka souborů, CI pushnutých commitů a procesy testů."""
+        """Konec práce: ověření, délka a druh souborů, CI pushnutých commitů a procesy testů."""
         ci, ci_note = self.ci_missing()
-        missing = self.unverified() + self.oversized() + ci + orphan_report()
+        missing = self.unverified() + self.file_problems() + ci + orphan_report()
         if not missing:
             self.state["stop_blocks"] = 0
             return Decision(user_message=ci_note)

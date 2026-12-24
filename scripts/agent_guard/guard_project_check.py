@@ -9,7 +9,8 @@ s `--all` všechny soubory v gitu:
   (`guard_ruff_config`, `guard_ruff_noqa`; vždy, celý projekt), ruff check
   s pevnou verzí (`guard_tools`);
   pylint, má-li projekt `.pylintrc`,
-- limit délky souborů programu (pravidlo `max_lines`, skill `modularita`),
+- limit délky souborů programu (pravidlo `max_lines`, skill `modularita`)
+  a žádný zdrojový JavaScript (`generated_only`, skill `typescript`),
 - Markdown (`*.md`): mdl nad tělem bez YAML hlavičky (`guard_markdown`).
 
 Strážce v `scripts/agent_guard/` má vlastní kontrolu a přeskakuje se, stejně
@@ -120,12 +121,10 @@ def lint(root: Path, files: list[str]) -> bool:
 
 
 def check_size(guard: Guard, paths: list[Path]) -> bool:
-    """Limit délky souborů programu podle pravidel strážce projektu."""
-    if guard.size_rule() is None:
-        return True
-    problems = guard.oversized(paths)
+    """Limit délky a druh souborů programu podle pravidel strážce projektu."""
+    problems = guard.file_problems(paths)
     if problems:
-        print("check: soubory nad limitem délky:\n" + "\n".join(problems), file=sys.stderr)
+        print("check: soubory proti pravidlům projektu:\n" + "\n".join(problems), file=sys.stderr)
         return False
     return True
 

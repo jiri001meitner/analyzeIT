@@ -79,6 +79,15 @@ class SizeRule:
 
 
 @dataclass(frozen=True)
+class GeneratedRule:
+    """Soubor z `paths` smí vzniknout jen při sestavení (v `.gitignore`)
+    nebo jako převzatý cizí soubor, nikdy jako zdrojový kód."""
+
+    paths: tuple[PathRule, ...]
+    message: str
+
+
+@dataclass(frozen=True)
 class RevisionRule:
     """Pravidla v souboru `file` mají lhůtu revize: datum ISO 8601 v první
     skupině regexu `pattern`. Po jejím uplynutí strážce akce pod skillem
@@ -97,6 +106,7 @@ class Policies:
     isolate: IsolateRule | None = None
     ci: CiRule | None = None
     size: SizeRule | None = None
+    generated: GeneratedRule | None = None
 
 
 @dataclass(frozen=True)
@@ -163,6 +173,11 @@ class Skill:
     def size(self) -> SizeRule | None:
         """Limit délky souborů programu."""
         return self.rules.policies.size
+
+    @property
+    def generated(self) -> GeneratedRule | None:
+        """Soubory, které smí vzniknout jen při sestavení."""
+        return self.rules.policies.generated
 
     @property
     def rel_path(self) -> str:

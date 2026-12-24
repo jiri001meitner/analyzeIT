@@ -1,6 +1,6 @@
 ---
 name: modularita
-description: "Soubor programu má nejvýše 200 řádků; delší se rozdělí na moduly. Použij, když píšeš nový soubor programu, když soubor přesáhl limit, nebo když strážce hlásí „měl … řádků (limit 200“, „Soubor přesahuje limit délky“, „Příkaz změnil soubor nad limitem délky“ či „Soubor výjimek z limitu délky … upravuje jen uživatel osobně“. Platí ve všech projektech; výjimky schvaluje jen uživatel."
+description: "Soubor programu má nejvýše 200 řádků; delší se rozdělí na moduly. Použij, když píšeš nový soubor programu, když soubor přesáhl limit, nebo když strážce hlásí „měl … řádků (limit 200“, „… řádků, limit 200; rozděl na moduly“ či „Soubor výjimek z limitu délky … upravuje jen uživatel osobně“. Platí ve všech projektech; výjimky schvaluje jen uživatel."
 metadata:
   guard:
     max_lines:

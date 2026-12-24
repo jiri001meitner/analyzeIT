@@ -27,6 +27,10 @@ Text pokynu to nezaručí. Strážce to vynutí na úrovni prostředí:
    (`modularita-vyjimky.txt`); úpravu tohoto souboru agentem strážce zamítne.
    Stejnou kontrolu dělá `.githooks/pre-commit` pro soubory v commitu
    (`guard_max_lines.py`).
+1. **TypeScript.** Soubory `.js`, `.mjs`, `.cjs` a `.jsx` smí vzniknout jen při
+   sestavení (skill `typescript`, klíč `generated_only`). Zápis nástrojem se
+   zamítne; soubor vytvořený příkazem, který git neignoruje a který není
+   převzatý (`exclude` pravidla `max_lines`), nepustí konec práce ani commit.
 1. **Úklid po testech.** Na konci práce strážce vypíše opuštěné procesy
    testů (prohlížeč bez okna nebo testovací server, jehož rodič zanikl
    a převzal ho init či `systemd --user`) a nepustí konec, dokud je agent
@@ -80,6 +84,9 @@ metadata:
       exclude: ["**/vendor/**"]                # převzaté cizí soubory
       exceptions: "modularita-vyjimky.txt"     # výjimky zapisuje jen uživatel
       message: "navrhni výjimku uživateli"
+    generated_only:              # jen skill typescript: jen výstup sestavení
+      paths: ["**/*.js"]
+      message: "napiš ho v TypeScriptu"
     revision:                    # lhůty revize pravidel (mapa, nebo seznam map)
       - file: "~/weby/knowledge/standardy/INDEX.md"
         pattern: 'Revize nejpozději: (\d{4}-\d{2}-\d{2})'   # skupina = datum
@@ -350,7 +357,8 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 - `guard_core.py`, `guard_session.py`: základ jádra (načtené skilly) a události
   session
 - `guard_checks_*.py`, `guard_command_position.py`: kontroly: cizí repozitáře
-  a `isolate` (začátek příkazu), CI, `verify`, `max_lines`, přiřazení změn
+  a `isolate` (začátek příkazu), CI, `verify`, `max_lines`,
+  `generated_only`, přiřazení změn
   (`activity`)
 - `guard_activity.py`: sdílený deník aktivity sessions (přiřazení změn autorovi)
 - `guard_events.py`: normalizované události → volání jádra
@@ -359,7 +367,8 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
 - `guard_git.py`, `guard_git_words.py`, `guard_ci_status.py`,
   `guard_outgoing.py`: git a spouštění programů, stav CI, odchozí akce
 - `guard_orphans.py`: opuštěné procesy testů na konci práce
-- `guard_max_lines.py`: kontrola délky souborů z příkazové řádky (pre-commit)
+- `guard_max_lines.py`: kontrola délky a druhu souborů z příkazové řádky
+  (pre-commit)
 - `guard_project_check.py`, `guard_markdown.py`: společný základ
   `scripts/check.sh` projektů: lintery změněných souborů, limit délky a mdl nad
   `skills/*/SKILL.md` bez YAML hlavičky (styl z `.mdlrc`, jinak `.mdl_style.rb`;

@@ -28,3 +28,8 @@ než začneš provádět změny.
   (`versions.py`) a běžících kontejnerů (`scripts/image_stav.py`), ověřená
   záloha, přechod hlavní verze do nového svazku, porovnání počtů řádků. Sdílený
   skill.
+- [typescript/](typescript/SKILL.md): Zakládáš skript nebo klientský kód,
+  převádíš JavaScript, měníš `tsconfig.json`, nebo strážce hlásí „takový soubor
+  smí vzniknout jen při sestavení“. Vlastní kód je v TypeScriptu; `.js`, `.mjs`,
+  `.cjs` a `.jsx` jen jako výstup sestavení ignorovaný gitem nebo převzatý
+  soubor. Sdílený skill, kopie ve všech projektech.

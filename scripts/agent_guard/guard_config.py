@@ -11,6 +11,7 @@ from guard_paths import required_path
 from guard_rules import (
     CiRule,
     ForeignRules,
+    GeneratedRule,
     GuardConfigError,
     GuardRules,
     IsolateRule,
@@ -31,6 +32,7 @@ GUARD_KEYS = {
     "requires",
     "ci_after_push",
     "max_lines",
+    "generated_only",
     "revision",
 }
 
@@ -114,6 +116,14 @@ def _size(raw: Any, where: str) -> SizeRule | None:
     )
 
 
+def _generated(raw: Any, where: str) -> GeneratedRule | None:
+    if not raw:
+        return None
+    if not isinstance(raw, dict) or not raw.get("paths"):
+        raise GuardConfigError(f"{where}: generated_only potřebuje paths")
+    return GeneratedRule(_paths(raw["paths"], where), str(raw.get("message", "")))
+
+
 def _revision(raw: Any, where: str) -> tuple[RevisionRule, ...]:
     rules = []
     for item in [raw] if isinstance(raw, dict) else raw or []:
@@ -150,6 +160,7 @@ def skill_from_frontmatter(name: str, data: dict[str, Any], where: str) -> Skill
                 isolate=_isolate(guard.get("isolate"), where),
                 ci=_ci(guard.get("ci_after_push"), where),
                 size=_size(guard.get("max_lines"), where),
+                generated=_generated(guard.get("generated_only"), where),
             ),
         ),
     )
