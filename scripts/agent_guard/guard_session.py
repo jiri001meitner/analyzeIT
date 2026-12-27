@@ -11,6 +11,7 @@ from guard_checks_activity import ActivityChecks
 from guard_checks_ci import CiChecks
 from guard_checks_foreign import ForeignChecks
 from guard_checks_generated import GeneratedChecks
+from guard_checks_secrets import check_printed
 from guard_checks_verify import VerifyChecks
 from guard_git import changed_files, rel_to_root, snapshot
 from guard_heredoc import without_data_heredocs
@@ -52,6 +53,9 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, GeneratedChec
         if decision.action != "allow":
             return decision
         decision = self.check_isolate(command)
+        if decision.action != "allow":
+            return decision
+        decision = check_printed(command, cwd)
         if decision.action != "allow":
             return decision
         decision = self.check_foreign(command, cwd)

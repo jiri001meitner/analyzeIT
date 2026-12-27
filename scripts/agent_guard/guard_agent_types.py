@@ -30,7 +30,7 @@ class Decision:
 class Event:
     """Normalizovaná událost agenta.
 
-    kind: pre_edit, pre_write, pre_bash, post_read, post_skill, post_edit,
+    kind: pre_edit, pre_write, pre_bash, pre_read, post_read, post_skill, post_edit,
     post_bash, bash_failed, bash_pending, compacted, stop, before_model.
     pre_write: zápis celého souboru, `text` je jeho nový obsah.
     bash_pending: příkaz doběhl, ale agent jeho výsledek zná až později

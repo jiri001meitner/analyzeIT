@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from guard_agent_types import Adapter, Decision, Event, Parsed
+from guard_checks_secrets import check_read
 from guard_git import to_abs
 from guard_session import Guard
 from guard_state import cleanup_states
@@ -20,6 +21,8 @@ def apply_event(guard: Guard, event: Event, cwd: Path) -> Decision:
         decision = guard.pre_edit(path, event.text, event.text)
     elif event.kind == "pre_bash":
         decision = guard.pre_bash(event.command, cwd, event.call_id)
+    elif event.kind == "pre_read" and path:
+        decision = check_read(path)
     elif event.kind == "post_read" and path:
         guard.post_read(path, event.ref)
     elif event.kind == "post_skill":

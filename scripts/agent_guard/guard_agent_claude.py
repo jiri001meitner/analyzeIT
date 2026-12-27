@@ -63,8 +63,9 @@ class ClaudeAdapter:
             }.get(event)
             if kind:
                 events.append(Event(kind, command=command, call_id=call_id))
-        elif event == "PostToolUse" and tool == "Read":
-            events.append(Event("post_read", path=str(tool_input.get("file_path", ""))))
+        elif tool == "Read" and event in ("PreToolUse", "PostToolUse"):
+            kind = "pre_read" if event == "PreToolUse" else "post_read"
+            events.append(Event(kind, path=str(tool_input.get("file_path", ""))))
         elif event == "PostToolUse" and tool == "Skill":
             response = payload.get("tool_response")
             if not (isinstance(response, dict) and response.get("success") is False):

@@ -33,6 +33,14 @@ Text pokynu to nezaručí. Strážce to vynutí na úrovni prostředí:
    převzatý (`exclude` pravidla `max_lines`), nepustí konec práce ani commit.
    Výjimku zapíše jen uživatel do `modularita-vyjimky.txt` jako
    `<glob> zdroj # důvod`.
+1. **Tajemství natvrdo.** Čtení souboru s heslem, tokenem nebo klíčem
+   (v shellu `cat`, `head`, `grep`…, u Claude Code i nástroj Read) se
+   zamítne předem, protože výpis by ho prozradil modelu; projde jen rourou
+   přes `bezpecny_log.sh`. Upravený soubor s tajemstvím, který git
+   neignoruje, nepustí konec práce ani commit (`guard_checks_secrets.py`,
+   rozpoznání `guard_secrets.py`). Hlášení uvádí řádek a název, nikdy
+   hodnotu. Nevidí čtení interpretem, přes ssh, z historie gitu ani
+   `grep -r` adresáře; testy, `.example` a `.env.ci` se nekontrolují.
 1. **Úklid po testech.** Na konci práce strážce vypíše opuštěné procesy
    testů (prohlížeč bez okna nebo testovací server, jehož rodič zanikl
    a převzal ho init či `systemd --user`) a nepustí konec, dokud je agent

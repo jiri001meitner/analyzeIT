@@ -42,11 +42,20 @@ postup, soubor nezakládej.
 
 ## Skript pro Node
 
-Node spouští `.ts` přímo, bez sestavení: `node scripts/x.ts`. Proto:
+Node spouští `.ts` přímo, bez sestavení: `node scripts/x.ts`. Platí to
+v každém projektu na Node pro skripty, testy i server v kontejneru
+(`CMD ["node", "src/server.ts"]`). Ke spouštění `.ts` nepoužívej `ts-node`,
+`tsx` ani překlad do `dist/`; najdeš-li je, navrhni převod. Proto:
 
 - jen odstranitelný zápis (`erasableSyntaxOnly`): žádné `enum`,
   `namespace` ani parametry konstruktoru s modifikátorem,
 - importy s příponou `./modul.ts`, typy přes `import type`,
+- projekt je ES modul (`"type": "module"`), `import.meta.dirname` místo
+  `__dirname`, `import.meta.main` místo `require.main === module`,
+- v `tsconfig.json`: `module: nodenext`, `erasableSyntaxOnly`,
+  `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit`,
+- v compose `init: true`: node jako PID 1 bez vlastní obsluhy ignoruje
+  `SIGTERM` a zastavení kontejneru trvá 10 s,
 - balíky bez vlastních typů: `@types/…`, jinak malé rozhraní jen s tím, co se
   používá. Nikdy `any` ani `@ts-ignore`.
 

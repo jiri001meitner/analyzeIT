@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from guard_agent_types import Decision
+from guard_checks_secrets import secret_problem
 from guard_checks_size import SizeChecks
 from guard_git import git_output, rel_to_root
 from guard_paths import glob_matches
@@ -49,7 +50,7 @@ class GeneratedChecks(SizeChecks):
         return self.check_size_edit(path, result)
 
     def file_problems(self, paths: list[Path] | None = None) -> list[str]:
-        """Upravené soubory nad limitem délky a zdrojové soubory, které mají být generované."""
+        """Upravené soubory nad limitem, zdrojové místo generovaných a s tajemstvím."""
         edited = paths if paths is not None else [Path(p) for p in self.state["edits"]]
         found = [
             f"- {rel_to_root(path, self.root)}: smí vzniknout jen při sestavení (v .gitignore)"
@@ -58,7 +59,17 @@ class GeneratedChecks(SizeChecks):
         ]
         if found:
             found.append(f"  {self._generated_advice()}")
-        return self.oversized(paths) + found
+        return self.oversized(paths) + found + self._with_secrets(edited)
+
+    def _with_secrets(self, edited: list[Path]) -> list[str]:
+        """Soubory projektu s tajemstvím natvrdo, které git neignoruje."""
+        problems = []
+        for path in edited:
+            rel = rel_to_root(path, self.root)
+            problem = secret_problem(path, rel) if rel and not self.is_foreign(path) else ""
+            if problem and not self._ignored(path):
+                problems.append(problem)
+        return problems
 
     def _ignored(self, path: Path) -> bool:
         """Ignoruje git soubor (výstup sestavení)? Sledovaný soubor ne."""
