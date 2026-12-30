@@ -69,3 +69,22 @@ class ActivityTest(GuardCase):
         self.write()
         out = self.mine.send("PostToolUse", **bash_event("./rozvoz.py", "m1"))
         self.assertIn("SKILL.md", str(out.get("reason", "")))
+
+    def test_command_outside_project_gets_no_changes(self) -> None:
+        """Příkaz celý mimo projekt: změna v projektu během něj mu nepatří."""
+        command = f"cd {self.tmp / 'jinde'} && sleep 1"
+        self.mine.send("PreToolUse", **bash_event(command, "m1"))
+        self.write()
+        out = self.mine.send("PostToolUse", **bash_event(command, "m1"))
+        reason = str(out.get("reason", ""))
+        self.assertIn("běžel jen mimo projekt", reason)
+        self.assertNotIn("SKILL.md", reason)
+        self.assertFalse(self.mine.stop())
+
+    def test_command_outside_naming_project_is_mine(self) -> None:
+        """Příkaz mimo projekt, který kořen projektu zmíní, změnu dostane."""
+        command = f"cd {self.tmp / 'jinde'} && touch {self.project}/x"
+        self.mine.send("PreToolUse", **bash_event(command, "m1"))
+        self.write()
+        out = self.mine.send("PostToolUse", **bash_event(command, "m1"))
+        self.assertIn("SKILL.md", str(out.get("reason", "")))

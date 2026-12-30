@@ -7,6 +7,7 @@ from pathlib import Path
 
 import guard_activity
 from guard_core import GuardBase
+from guard_outside import runs_outside
 
 
 class ActivityChecks(GuardBase):
@@ -23,19 +24,29 @@ class ActivityChecks(GuardBase):
         return start if start is not None else time.time_ns()
 
     def own_changes(
-        self, changed: list[str], after: dict[str, list[int | str]], since: int
+        self, changed: list[str], after: dict[str, list[int | str]], since: int, command: str = ""
     ) -> tuple[list[str], str]:
         """Změněné soubory bez těch, které podle deníku udělala jiná session.
 
-        Vrátí i zprávu o cizích změnách; ověření za ně patří jejich autorovi.
+        Příkaz, který celý běžel mimo projekt (`guard_outside`), si nepřičte
+        nic. Vrátí i zprávu o cizích změnách; ověření za ně patří jejich autorovi.
         """
-        if not self.actor or not changed:
+        if not changed:
+            return changed, ""
+        names = [n for rel in changed for n in (rel, Path(rel).name)]
+        if command and runs_outside(command, self.root, names):
+            listed = ", ".join(changed)
+            return [], (
+                f"Změny {listed} nastaly během příkazu, který běžel jen mimo projekt; "
+                "udělal je někdo jiný, nepřičítají se ti."
+            )
+        if not self.actor:
             return changed, ""
         mtimes = {self.root / rel: max(int(after.get(rel, [0])[0]), 0) for rel in changed}
         foreign = guard_activity.foreign_changes(self.actor, self.root, mtimes, since)
         note = ""
         if foreign:
             others = ", ".join(sorted(set(foreign.values())))
-            names = ", ".join(sorted(p.relative_to(self.root).as_posix() for p in foreign))
-            note = f"Změny {names} udělala souběžně jiná session ({others}), nepřičítají se ti."
+            files = ", ".join(sorted(p.relative_to(self.root).as_posix() for p in foreign))
+            note = f"Změny {files} udělala souběžně jiná session ({others}), nepřičítají se ti."
         return [rel for rel in changed if self.root / rel not in foreign], note

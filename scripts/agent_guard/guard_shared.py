@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 
 # Sdílené skilly pro weby (cíle s `web = true` v projekty.toml).
-WEB_SKILLS = ("web-uprava", "web-zalozeni", "web-overeni")
+WEB_SKILLS = ("web-uprava", "web-zalozeni", "web-migrace", "web-overeni")
 # Sdílené skilly, které patří do každého cíle.
 COMMON_SKILLS = (
     "aktualni-verze",

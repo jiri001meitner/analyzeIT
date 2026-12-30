@@ -111,7 +111,7 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, GeneratedChec
             self.state["stop_blocks"] = 0
         self._note_command(command, seq)
         push_note = self.record_push(command, cwd or self.root)
-        decision = self._changed_by_command(tool_use_id, seq)
+        decision = self._changed_by_command(tool_use_id, seq, command)
         if push_note:
             reason = f"{decision.reason} {push_note}" if decision.reason else push_note
             return Decision("feedback", reason)
@@ -134,14 +134,16 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, GeneratedChec
                         self._file_reads()[required_path(raw, self.root)] = seq
         self.note_verify(command, seq)
 
-    def _changed_by_command(self, tool_use_id: str, seq: int) -> Decision:
+    def _changed_by_command(self, tool_use_id: str, seq: int, command: str = "") -> Decision:
         """Soubory změněné příkazem; zpětná vazba při nenačteném skillu nebo délce."""
         since = self.activity_end(tool_use_id)
         before = self.state["snapshots"].pop(tool_use_id, None)
         if before is None:
             return Decision()
         after = snapshot(self.root)
-        changed, note = self.own_changes(changed_files(before, after, self.root), after, since)
+        changed, note = self.own_changes(
+            changed_files(before, after, self.root), after, since, command
+        )
         if changed:
             self.state["stop_blocks"] = 0
         need: list[Skill] = []

@@ -303,6 +303,14 @@ ti“) a ověření za ně nevyžaduje. Přesně se autor pozná jen u úprav n�
 body 2 a 3 jsou úsudek (souběžné příkazy shellu, které soubor nezmiňují,
 rozhodne šířka okna).
 
+Bod 3 by příkazu, který čekal hodiny (např. `cp` s dotazem na přepsání),
+přičetl všechny cizí změny z té doby, i když na projekt nesáhl. Proto příkaz,
+který začíná `cd` na absolutní cestu mimo projekt, každé další `cd` vede také
+mimo něj a kořen projektu (absolutně, přes `~` ani proměnnou) ani název
+změněného souboru nezmiňuje, nedostane žádnou změnu v projektu
+(`guard_outside.py`, hlášení „nastaly během příkazu, který běžel jen mimo
+projekt“).
+
 Soubory s hooky Codexu, Antigravity, Copilotu a orchestrátoru se generují
 z adaptérů (`config()`); `rozvoz.py` je zapisuje a `tests/test_repo_skills.py`
 hlídá, že se v repozitáři shodují s adaptéry. Hooky volají strážce z kořene gitu
@@ -371,6 +379,8 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
   `generated_only`, přiřazení změn
   (`activity`)
 - `guard_activity.py`: sdílený deník aktivity sessions (přiřazení změn autorovi)
+- `guard_outside.py`: příkaz, který běží jen mimo projekt (cizí změny mu
+  nepatří)
 - `guard_events.py`: normalizované události → volání jádra
 - `guard_agent_types.py`, `guard_agent_*.py`, `guard_agents.py`: typy událostí,
   adaptéry agentů, jejich seznam
