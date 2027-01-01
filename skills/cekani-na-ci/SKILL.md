@@ -114,6 +114,9 @@ a `scripts/vydat.sh`).
   ptaní**: `scripts/nasadit.sh`. Verze, kterou jsi otestoval a o které
   uživateli píšeš, musí být na testu, jinak ji nemá kde zkontrolovat
   a práce není hotová. „Zatím nenasazovat“ znamená ostrý web.
+- `scripts/nasadit.sh` po přepnutí testu ověří i mezipaměť a blikání obrázků
+  (`spust_mezipamet.sh`, skill `web-uprava`, oddíl 4). Selže-li, oprava patří
+  do sestavení nebo role Caddy, ne do kontroly.
 - Uživateli napiš adresu testu a co si na ní má prohlédnout.
 - Ostrý web se jen přepne na vydání z testu (`scripts/vydat.sh`), nic se
   nesestavuje, a to jen na pokyn uživatele. Ptej se na to, až když je
