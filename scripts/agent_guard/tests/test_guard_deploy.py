@@ -49,7 +49,7 @@ class DeployTest(DeployCase):
     """Konec práce po pushi změny webu."""
 
     def test_web_change_blocks_until_deployed(self) -> None:
-        """Změna webu po zeleném CI blokuje, dokud není na testu."""
+        """Změna webu blokuje, dokud není na testu."""
         self.commit("src/a.astro", "a")
         self.push()
         out = self.session.stop()
@@ -59,14 +59,16 @@ class DeployTest(DeployCase):
         self.deploy()
         self.assertFalse(self.session.stop())
 
-    def test_waits_for_ci_first(self) -> None:
-        """Dokud CI běží, hlásí se jen CI: nasazuje se až po něm."""
+    def test_does_not_wait_for_ci(self) -> None:
+        """Nasazení se žádá hned, uživatel zkouší test souběžně s CI."""
         self.commit("src/a.astro", "a")
         self.set_runs(("in_progress", ""))
         self.push()
+        self.assertIn("není na testu", self.session.stop()["reason"])
+        self.deploy()
         self.assertNotIn("není na testu", self.session.stop()["reason"])
         self.set_runs(("completed", "success"))
-        self.assertIn("není na testu", self.session.stop()["reason"])
+        self.assertFalse(self.session.stop())
 
     def test_other_files_do_not_block(self) -> None:
         """Dokumentace a rozvoz skillů nasazení nevyžadují."""

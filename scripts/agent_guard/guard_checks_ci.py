@@ -99,12 +99,11 @@ class CiChecks(GuardBase):
         return problems, deferred, infra
 
     def deploy_problems(self, rule: CiRule) -> list[str]:
-        """Pushnuté změny webu, které nejsou na testu. Dokud CI commitu
-        neskončilo, nehlásí se: nasazuje se až po zeleném CI."""
+        """Pushnuté změny webu, které nejsou na testu. Na CI se nečeká:
+        uživatel zkouší test souběžně s ním."""
         deploys = self._agent_map("deploys")
-        waiting = self._agent_map("pushes")
         problems = []
-        for top in sorted(set(deploys) - set(waiting)):
+        for top in sorted(deploys):
             missing = deploy_status(Path(top), deploys[top], rule.deploy_paths)
             if missing:
                 problems.append(f"  - {top}: {missing}")

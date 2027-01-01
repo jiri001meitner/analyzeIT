@@ -105,21 +105,30 @@ gh run list --commit "$sha" --json workflowName,conclusion
 - Uživateli hlas výsledek CI (který workflow, `success`/`failure`), ne jen
   „pushnuto“.
 
-## 4. Web: po zeleném CI hned na test
+## 4. Web: po pushi hned na test
 
 Platí pro web s vydáními na serveru (`scripts/nasadit.sh`
 a `scripts/vydat.sh`).
 
-- Každou pushnutou změnu webu nasaď hned po zeleném CI na test, **bez
-  ptaní**: `scripts/nasadit.sh`. Verze, kterou jsi otestoval a o které
-  uživateli píšeš, musí být na testu, jinak ji nemá kde zkontrolovat
+- Každou pushnutou změnu webu nasaď **hned po pushi** na test, bez ptaní:
+  `scripts/nasadit.sh`. Na CI ani na ostatní testy nečekej (rozhodl uživatel
+  2027-01-01): hned mu napiš, že je verze na testu, ať ji zkouší souběžně
+  s tebou. Před pushem stačí, že se web sestaví a projdou rychlé kontroly
+  změny; zbytek povinných testů pusť až potom, co jde, přímo proti testu.
+  Selže-li něco, oprav to, pushni a nasaď znovu. Verze, kterou jsi otestoval a o
+  které uživateli píšeš, musí být na testu, jinak ji nemá kde zkontrolovat
   a práce není hotová. „Zatím nenasazovat“ znamená ostrý web.
+- `scripts/nasadit.sh` nejdřív sestaví, nahraje a přepne test a až pak pustí
+  povinné kontroly. Vydání, které jimi prošlo, dostane odkaz `test-overeny`
+  a jen takové přepne `scripts/vydat.sh` na ostrý web. Hlášku „NA TESTU“
+  předej uživateli hned, nečekej na konec skriptu.
 - `scripts/nasadit.sh` po přepnutí testu ověří i mezipaměť a blikání obrázků
   (`spust_mezipamet.sh`, skill `web-uprava`, oddíl 4). Selže-li, oprava patří
   do sestavení nebo role Caddy, ne do kontroly.
 - Uživateli napiš adresu testu a co si na ní má prohlédnout.
 - Ostrý web se jen přepne na vydání z testu (`scripts/vydat.sh`), nic se
-  nesestavuje, a to jen na pokyn uživatele. Ptej se na to, až když je
+  nesestavuje, a to jen na pokyn uživatele, po zeleném CI a všech povinných
+  testech. Ptej se na to, až když je
   verze na testu.
 
 Vzniklo na galerie.meitner.cz: agent verzi ověřil místně, nabídl vydání na
@@ -142,7 +151,7 @@ agenta pustí a uživateli zobrazí, co chybí. Počítadlo vynuluje jen
 úprava souboru nebo push; dotazy na stav (`gh run list`) mezi pokusy ne.
 Sledují se jen repozitáře s remote na GitHubu.
 
-Po zeleném CI zjistí ze serveru, které vydání je na testu. Chybí-li tam
+Nezávisle na CI zjistí ze serveru, které vydání je na testu. Chybí-li tam
 pushnutá změna souborů webu (`deploy_paths`), konec zablokuje hláškou „Změna
 webu není na testu“. Dokumentace, skilly ani strážce nasazení nevyžadují.
 Web bez funkce `cil_odkazu` v `scripts/nasazeni-spolecne.sh` nehlídá, pravidlo
