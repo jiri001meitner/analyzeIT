@@ -1,11 +1,22 @@
 ---
 name: cekani-na-ci
-description: "Push do repozitáře a čekání na výsledek CI (GitHub Actions). Použij vždy před `git push` a po něm, i u pushe do jiného projektu (rozvoz strážce, kopie skillů). Strážce nepustí konec práce, dokud CI pushnutého commitu neskončí úspěchem; hlásí „CI pushnutých commitů ještě neskončilo úspěchem“, „CI commitu … běží“, „CI commitu … selhalo“ nebo „Strážce nepozná, do kterého repozitáře push šel“."
+description: "Push do repozitáře, čekání na výsledek CI (GitHub Actions) a nasazení změny webu na test. Použij vždy před `git push` a po něm, i u pushe do jiného projektu (rozvoz strážce, kopie skillů). Strážce nepustí konec práce, dokud CI pushnutého commitu neskončí úspěchem; hlásí „CI pushnutých commitů ještě neskončilo úspěchem“, „CI commitu … běží“, „CI commitu … selhalo“ , „Strážce nepozná, do kterého repozitáře push šel“ nebo „Změna webu není na testu“."
 metadata:
   guard:
     commands: ['\bgit\b(?:(?!\bgit\b)[^;&|\n])*?\spush\b']
     ci_after_push:
       settle_seconds: 90
+      deploy_paths:
+        - "src/**"
+        - "public/**"
+        - "media-original/**"
+        - "brand/fonts/**"
+        - "brand/logo/**"
+        - "brand/tokens.json"
+        - "astro.config.*"
+        - "package-lock.json"
+        - "scripts/build-*"
+        - "scripts/postbuild*"
       message: "sleduj běhy do konce (skill cekani-na-ci)"
 ---
 
@@ -94,7 +105,24 @@ gh run list --commit "$sha" --json workflowName,conclusion
 - Uživateli hlas výsledek CI (který workflow, `success`/`failure`), ne jen
   „pushnuto“.
 
-## 4. Co dělá strážce
+## 4. Web: po zeleném CI hned na test
+
+Platí pro web s vydáními na serveru (`scripts/nasadit.sh`
+a `scripts/vydat.sh`).
+
+- Každou pushnutou změnu webu nasaď hned po zeleném CI na test, **bez
+  ptaní**: `scripts/nasadit.sh`. Verze, kterou jsi otestoval a o které
+  uživateli píšeš, musí být na testu, jinak ji nemá kde zkontrolovat
+  a práce není hotová. „Zatím nenasazovat“ znamená ostrý web.
+- Uživateli napiš adresu testu a co si na ní má prohlédnout.
+- Ostrý web se jen přepne na vydání z testu (`scripts/vydat.sh`), nic se
+  nesestavuje, a to jen na pokyn uživatele. Ptej se na to, až když je
+  verze na testu.
+
+Vzniklo na galerie.meitner.cz: agent verzi ověřil místně, nabídl vydání na
+ostrý web a na testu přitom byla stará.
+
+## 5. Co dělá strážce
 
 Po úspěšném `git push` si zapíše repozitář a pushnutý commit (`HEAD`).
 Při konci práce se zeptá `gh run list --commit <sha>`. Konec zablokuje,
@@ -110,6 +138,12 @@ CI je třeba ověřit po obnovení limitu. Po třech zablokováních za sebou
 agenta pustí a uživateli zobrazí, co chybí. Počítadlo vynuluje jen
 úprava souboru nebo push; dotazy na stav (`gh run list`) mezi pokusy ne.
 Sledují se jen repozitáře s remote na GitHubu.
+
+Po zeleném CI zjistí ze serveru, které vydání je na testu. Chybí-li tam
+pushnutá změna souborů webu (`deploy_paths`), konec zablokuje hláškou „Změna
+webu není na testu“. Dokumentace, skilly ani strážce nasazení nevyžadují.
+Web bez funkce `cil_odkazu` v `scripts/nasazeni-spolecne.sh` nehlídá, pravidlo
+pro něj ale platí také.
 
 Push strážce pozná jako podpříkaz gitu. U příkazu s víc než 32 voláními
 gitu (např. skript v heredocu pro `bash`) push předpokládá a zapíše

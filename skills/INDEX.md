@@ -12,7 +12,8 @@ než začneš provádět změny.
   projektu, rozvoz strážce) nebo čekáš na výsledek CI. Před pushem kontroly cíle
   (`scripts/check.sh`), push s doslovnou cestou, po pushi
   `gh run watch <id> --exit-status` každého běhu; strážce nepustí konec práce,
-  dokud CI neskončí úspěchem („CI commitu … běží“, „… selhalo“).
+  dokud CI neskončí úspěchem („CI commitu … běží“, „… selhalo“). Změna webu
+  jde pak hned bez ptaní na test („Změna webu není na testu“).
 - [modularita/](modularita/SKILL.md): Píšeš nebo upravuješ soubor programu (kód,
   šablona, CSS, HTML), nebo strážce hlásí „měl … řádků (limit 200“, „Soubor
   přesahuje limit délky“. Soubor programu má nejvýše 200 řádků, delší se rozdělí

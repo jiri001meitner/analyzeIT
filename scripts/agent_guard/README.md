@@ -87,6 +87,7 @@ metadata:
       confirm: true
     ci_after_push:               # jen skill cekani-na-ci
       settle_seconds: 90                       # bez běhů do té doby: bez CI
+      deploy_paths: ["src/**"]                 # změna musí být i na testu
       message: "sleduj běhy do konce"
     max_lines:                   # jen skill modularita: limit délky souborů
       limit: 200
@@ -164,6 +165,14 @@ nebo cache), když uživatel nemá k repozitáři právo zápisu
 (`guard_ci_infra.py`). Commit vyřadí z evidence a uživateli to ohlásí. S právem
 zápisu blokuje dál: agent má běh spustit znovu (`gh run rerun --failed`). Push
 s cestou v proměnné nebo ve skriptu nevystopuje a hned to agentovi ohlásí.
+
+`deploy_paths` (v `ci_after_push`) hlídá, že pushnutá změna webu je na testu
+(`guard_deploy.py`). Platí pro repozitář, který má `scripts/nasadit.sh`
+a v `scripts/nasazeni-spolecne.sh` funkci `cil_odkazu`. Po zeleném CI (nebo
+hned, když CI není) se při `Stop` zeptá serveru, na které vydání
+`<čas>-<commit>` míří odkaz `test`. Konec zablokuje, když tam pushnutý commit
+není a liší se od nasazeného v souborech z `deploy_paths`, nebo když to nejde
+zjistit. Ostatní weby (`kovarstvikucera.cz`) nehlídá.
 
 `contains` se vyhodnocuje proti současnému obsahu souboru i proti novému textu
 úpravy. Globy používají `**` pro libovolný počet adresářů
@@ -386,6 +395,7 @@ Každý soubor má nejvýše 200 řádků (skill `modularita`). Moduly:
   adaptéry agentů, jejich seznam
 - `guard_git.py`, `guard_git_words.py`, `guard_ci_status.py`,
   `guard_outgoing.py`: git a spouštění programů, stav CI, odchozí akce
+- `guard_deploy.py`: je pushnutá změna webu na testu
 - `guard_orphans.py`: opuštěné procesy testů na konci práce
 - `guard_max_lines.py`: kontrola délky a druhu souborů z příkazové řádky
   (pre-commit)

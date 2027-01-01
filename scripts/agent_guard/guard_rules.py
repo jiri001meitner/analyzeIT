@@ -57,10 +57,12 @@ class IsolateRule:
 @dataclass(frozen=True)
 class CiRule:
     """Po `git push` nejde práci ukončit, dokud CI pushnutého commitu
-    neskončí úspěchem. Bez běhů CI po `settle_seconds` repozitář CI nemá."""
+    neskončí úspěchem. Bez běhů CI po `settle_seconds` repozitář CI nemá.
+    Změna souborů z `deploy_paths` musí být i nasazená na test."""
 
     settle_seconds: int
     message: str
+    deploy_paths: tuple[PathRule, ...] = ()
 
 
 @dataclass(frozen=True)

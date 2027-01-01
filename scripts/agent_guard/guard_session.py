@@ -183,7 +183,7 @@ class Guard(ActivityChecks, ForeignChecks, CiChecks, VerifyChecks, GeneratedChec
         text = "\n".join(missing)
         if stop_hook_active and self.state["stop_blocks"] >= STOP_BLOCK_LIMIT:
             self.state["stop_blocks"] = 0
-            self.state.get("pushes", {}).pop(self.agent, None)
+            self.forget_pushes()
             return Decision(
                 user_message=(
                     "agent-guard: práce skončila bez ověření předepsaného skilly:\n" + text

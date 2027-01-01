@@ -1,4 +1,4 @@
-"""Kontrola CI po pushi (pravidlo `ci_after_push`)."""
+"""Kontrola CI a nasazení na test po pushi (pravidlo `ci_after_push`)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 from guard_ci_status import DEFERRED, INFRA, ci_status
 from guard_ci_workflows import has_push_workflows
 from guard_core import GuardBase
+from guard_deploy import deploy_status, has_test_deploy
 from guard_git import effective_dirs, git_output
 from guard_outgoing import has_github_remote, runs_push
 from guard_rules import CiRule
@@ -22,11 +23,21 @@ class CiChecks(GuardBase):
         """Pravidlo čekání na CI, má-li ho některý skill projektu."""
         return next((s.ci for s in self.skills if s.ci), None)
 
+    def _agent_map(self, key: str) -> dict[str, Any]:
+        """Evidence tohoto agenta ve stavu session (`pushes`, `deploys`)."""
+        found: dict[str, Any] = self.state.setdefault(key, {}).setdefault(self.agent, {})
+        return found
+
+    def forget_pushes(self) -> None:
+        """Zapomene sledované pushe a nasazení (agent vyčerpal strop zablokování)."""
+        for key in ("pushes", "deploys"):
+            self._agent_map(key).clear()
+
     def record_push(self, command: str, cwd: Path) -> str:
         """Zapíše pushnutý commit; vrátí upozornění, když push nejde sledovat."""
         if not runs_push(command) or self.ci_rule() is None:
             return ""
-        pushes = self.state.setdefault("pushes", {}).setdefault(self.agent, {})
+        pushes = self._agent_map("pushes")
         found = False
         notes = []
         for directory in effective_dirs(command, cwd):
@@ -35,9 +46,11 @@ class CiChecks(GuardBase):
             if top is None or head is None:
                 continue
             found = True
+            top, head = top.strip(), head.strip()
+            if has_test_deploy(Path(top), head):
+                self._agent_map("deploys")[top] = head
             if not has_github_remote(directory):
                 continue
-            top, head = top.strip(), head.strip()
             if has_push_workflows(Path(top), head) is False:
                 notes.append(
                     f"Repozitář {top} nemá v commitu {head[:7]} žádný workflow "
@@ -85,6 +98,22 @@ class CiChecks(GuardBase):
                 del pushes[top]
         return problems, deferred, infra
 
+    def deploy_problems(self, rule: CiRule) -> list[str]:
+        """Pushnuté změny webu, které nejsou na testu. Dokud CI commitu
+        neskončilo, nehlásí se: nasazuje se až po zeleném CI."""
+        deploys = self._agent_map("deploys")
+        waiting = self._agent_map("pushes")
+        problems = []
+        for top in sorted(set(deploys) - set(waiting)):
+            missing = deploy_status(Path(top), deploys[top], rule.deploy_paths)
+            if missing:
+                problems.append(f"  - {top}: {missing}")
+            else:
+                del deploys[top]
+        if problems:
+            problems.insert(0, "- Změna webu není na testu, uživatel ji nemá kde zkontrolovat:")
+        return problems
+
     def ci_missing(self) -> tuple[list[str], str]:
         """Řádky hlášení, když CI pushnutých commitů neskončilo úspěchem,
         a hlášení uživateli o odloženém ověření (vyčerpaný limit API)
@@ -103,11 +132,14 @@ class CiChecks(GuardBase):
                 "zápisu ho nejde spustit znovu:\n" + "\n".join(infra)
             )
         note = "\n".join(notes)
-        if not ci or rule is None:
+        if rule is None:
             return [], note
+        undeployed = self.deploy_problems(rule)
+        if not ci:
+            return undeployed, note
         head = (
             "- CI pushnutých commitů ještě neskončilo úspěchem"
             + (f" ({rule.message})" if rule.message else "")
             + ":"
         )
-        return [head] + [f"  {line}" for line in ci], note
+        return [head] + [f"  {line}" for line in ci] + undeployed, note

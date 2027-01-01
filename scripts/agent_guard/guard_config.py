@@ -98,7 +98,11 @@ def _ci(raw: Any, where: str) -> CiRule | None:
         return None
     if not isinstance(raw, dict) or not isinstance(raw.get("settle_seconds"), int):
         raise GuardConfigError(f"{where}: ci_after_push potřebuje settle_seconds (číslo)")
-    return CiRule(settle_seconds=raw["settle_seconds"], message=str(raw.get("message", "")))
+    return CiRule(
+        settle_seconds=raw["settle_seconds"],
+        message=str(raw.get("message", "")),
+        deploy_paths=_paths(raw.get("deploy_paths"), where),
+    )
 
 
 def _size(raw: Any, where: str) -> SizeRule | None:
